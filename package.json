@@ -17,6 +17,7 @@
     "fundraise": "tsx src/scripts/fundraise.ts",
     "apply": "tsx src/scripts/apply.ts",
     "deck:design": "tsx src/scripts/design-deck.ts",
+    "advise": "tsx src/scripts/advise.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
