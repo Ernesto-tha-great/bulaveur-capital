@@ -14,6 +14,7 @@
     "seed:watchlist": "tsx src/scripts/seed-watchlist.ts",
     "mission": "tsx src/scripts/run-mission.ts",
     "desk": "tsx src/scripts/run-desk.ts",
+    "fundraise": "tsx src/scripts/fundraise.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
