@@ -1,17 +1,25 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { resolveApproval } from "../core/approval/approval";
 import { prisma } from "../core/db";
 import { logger } from "../core/logger";
 import { resolvePublisher } from "../tools/publish/index";
+import { fundraising } from "./routes/fundraising";
 
 /**
- * HTTP surface: health + human-in-the-loop approval endpoints. Approving an item
- * with a `channel` in its payload is what actually publishes it — the loop closes
- * here. Dispatches by channel (x thread / newsletter) and marks the linked note published.
+ * HTTP surface: health + human-in-the-loop approval endpoints + the fundraising
+ * API the frontend consumes (mounted at /api). Approving an item with a `channel`
+ * in its payload is what actually publishes it — the loop closes here.
  */
 export const app = new Hono();
 
+// CORS for the fundraising frontend (set FRONTEND_ORIGIN to lock it down).
+app.use("/api/*", cors({ origin: process.env.FRONTEND_ORIGIN ?? "*" }));
+
 app.get("/health", (c) => c.json({ ok: true, service: "bulaveur-capital", ts: Date.now() }));
+
+// Fundraising: opportunities, intake, applications, decks, uploads, advisory.
+app.route("/api", fundraising);
 
 app.get("/approvals/:id", async (c) => {
   const item = await prisma.approvalItem.findUnique({ where: { id: c.req.param("id") } });
