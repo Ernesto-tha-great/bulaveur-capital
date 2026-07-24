@@ -5,6 +5,7 @@ import { prisma } from "../core/db";
 import { logger } from "../core/logger";
 import { resolvePublisher } from "../tools/publish/index";
 import { fundraising } from "./routes/fundraising";
+import { platform } from "./routes/platform";
 
 /**
  * HTTP surface: health + human-in-the-loop approval endpoints + the fundraising
@@ -20,6 +21,8 @@ app.get("/health", (c) => c.json({ ok: true, service: "bulaveur-capital", ts: Da
 
 // Fundraising: opportunities, intake, applications, decks, uploads, advisory.
 app.route("/api", fundraising);
+// Platform: research desks, market data, missions, overview.
+app.route("/api", platform);
 
 app.get("/approvals/:id", async (c) => {
   const item = await prisma.approvalItem.findUnique({ where: { id: c.req.param("id") } });
