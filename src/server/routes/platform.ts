@@ -1,0 +1,114 @@
+import { Hono } from "hono";
+import { prisma } from "../../core/db";
+import { logger } from "../../core/logger";
+import { getMarketSnapshot } from "../../tools/data/fred";
+import { allMarkets, getMarket } from "../../markets/registry";
+import { runMarketDesk, formatMarketNote, rankIdeas } from "../../agents/em-desk";
+import { checkFabrication } from "../../agents/fabrication";
+import { missions } from "../../missions/index";
+import { makeQueue } from "../../core/queue/queue";
+
+/**
+ * The platform API — everything Bulaveur does *besides* fundraising, exposed so the
+ * frontend surfaces every capability: fixed-income research (markets, desks, notes,
+ * recommendations), market data, the autonomous missions, and a portfolio overview.
+ */
+export const platform = new Hono();
+
+// ── Overview (dashboard counts) ───────────────────────────────────────
+platform.get("/overview", async (c) => {
+  const [opportunities, applications, decks, notes, recommendations, advisory] = await Promise.all([
+    prisma.fundingOpportunity.count(),
+    prisma.fundingApplication.count(),
+    prisma.deck.count(),
+    prisma.researchNote.count(),
+    prisma.recommendation.count(),
+    prisma.advisoryNote.count(),
+  ]);
+  return c.json({
+    service: "bulaveur-capital",
+    markets: allMarkets().length,
+    counts: { opportunities, applications, decks, notes, recommendations, advisory },
+  });
+});
+
+// ── Markets & market data ─────────────────────────────────────────────
+platform.get("/markets", (c) => c.json(allMarkets()));
+
+platform.get("/market/snapshot", async (c) => {
+  const market = c.req.query("market") ?? "EM";
+  const snap = await prisma.marketObservation.findMany({
+    where: { market },
+    orderBy: { asOf: "desc" },
+    distinct: ["series"],
+    take: 50,
+  });
+  return c.json({ market, observations: snap });
+});
+
+// ── Fixed-income research desks ───────────────────────────────────────
+platform.get("/research/notes", async (c) => {
+  const market = c.req.query("market") ?? undefined;
+  const notes = await prisma.researchNote.findMany({
+    where: market ? { market } : undefined,
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    include: { recommendations: true },
+  });
+  return c.json(notes);
+});
+
+platform.get("/research/recommendations", async (c) => {
+  const recs = await prisma.recommendation.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+  return c.json(recs);
+});
+
+/** Run one market desk on demand → store a ranked em_market_note + recommendations. */
+platform.post("/research/desk", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const code = String(b.market ?? "");
+  if (!getMarket(code)) return c.json({ error: `unknown market; see GET /api/markets` }, 400);
+  try {
+    const result = await runMarketDesk(code);
+    const body = formatMarketNote(result);
+    const fab = checkFabrication(body, result.dataContext);
+    const note = await prisma.researchNote.create({
+      data: { kind: "em_market_note", market: result.market.code, title: `${result.market.name} EM FI desk`, body, status: "in_review" },
+    });
+    for (const i of rankIdeas(result.read.ideas)) {
+      await prisma.recommendation.create({
+        data: {
+          noteId: note.id,
+          market: result.market.code,
+          action: i.action,
+          rationale: i.thesis,
+          conviction: i.conviction,
+          actionability: i.actionability,
+          shareability: i.shareability,
+          horizon: i.horizon,
+        },
+      });
+    }
+    return c.json({ note, ideas: rankIdeas(result.read.ideas), flagged: fab.flagged }, 201);
+  } catch (err) {
+    logger.error({ market: code, err: String(err) }, "api.desk.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
+
+// ── Missions (autonomy) ───────────────────────────────────────────────
+platform.get("/missions", (c) =>
+  c.json(missions.all().map((m) => ({ name: m.name, cron: m.cron, description: m.description }))),
+);
+
+platform.post("/missions/:name/run", async (c) => {
+  const name = c.req.param("name");
+  if (!missions.get(name)) return c.json({ error: "unknown mission" }, 404);
+  try {
+    await makeQueue("missions").add(name, {});
+    return c.json({ queued: name }, 202);
+  } catch (err) {
+    logger.error({ name, err: String(err) }, "api.mission.enqueue.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
