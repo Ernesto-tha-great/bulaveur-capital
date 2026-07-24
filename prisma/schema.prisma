@@ -245,6 +245,7 @@ model FundingOpportunity {
   notes        String?
   createdAt    DateTime             @default(now())
   applications FundingApplication[]
+  decks        Deck[]
 
   @@index([status, deadline])
 }
@@ -255,8 +256,63 @@ model FundingApplication {
   opportunity   FundingOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   archetype     String // funder archetype used to tailor
   content       String
+  answers       Json? // per-field answers: { fieldLabel: answer }
   status        FundingStatus      @default(in_review)
   createdAt     DateTime           @default(now())
 
   @@index([opportunityId])
+}
+
+/// A generated pitch deck, tailored per opportunity. Slides are structured so a
+/// frontend can render and edit them.
+model Deck {
+  id            String              @id @default(cuid())
+  opportunityId String?
+  opportunity   FundingOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  title         String
+  audience      String? // funder / archetype the deck targets
+  slides        Json // [{ n, title, body, notes, visual }]
+  version       Int                 @default(1)
+  status        FundingStatus       @default(in_review)
+  createdAt     DateTime            @default(now())
+
+  @@index([opportunityId])
+}
+
+/// An uploaded reference asset (the team's current deck, a brand kit). Bulaveur
+/// designs a NEW deck per application, grounded partly in these.
+model DeckAsset {
+  id            String   @id @default(cuid())
+  label         String // "current deck", "brand kit"
+  kind          String // "pdf" | "pptx" | "images" | "link"
+  url           String?
+  extractedText String? // text pulled from the upload, used as grounding
+  metadata      Json?
+  createdAt     DateTime @default(now())
+}
+
+/// Treasury / capital advisory — reserves, allocation, and investment guidance
+/// Bulaveur gives Piron as its in-house financial institution. Grounded in the
+/// EM fixed-income desks + MarketObservation data (the research we already built).
+model AdvisoryNote {
+  id        String     @id @default(cuid())
+  topic     String // "reserves" | "allocation" | "treasury"
+  title     String
+  body      String
+  data      Json? // structured targets, e.g. allocation splits
+  status    NoteStatus @default(draft)
+  createdAt DateTime   @default(now())
+
+  @@index([topic, createdAt])
+}
+
+/// Postgres-backed cache entry — memoizes expensive generations + context. We
+/// already run Postgres as the system of record, so caching lives here rather
+/// than adding a Redis dependency (Redis stays for BullMQ queues only).
+model CacheEntry {
+  key       String    @id
+  value     Json
+  expiresAt DateTime?
+
+  @@index([expiresAt])
 }
