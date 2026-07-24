@@ -210,3 +210,53 @@ model Recommendation {
 
   @@index([market, createdAt])
 }
+
+// ── Fundraising (Bulaveur as Piron Finance's capital arm) ─────────────
+
+enum FundingKind {
+  grant
+  ecosystem
+  investment
+  accelerator
+  angel
+}
+
+enum FundingStatus {
+  scouted
+  drafting
+  in_review
+  approved
+  submitted
+  rejected
+  won
+}
+
+model FundingOpportunity {
+  id           String               @id @default(cuid())
+  name         String
+  funder       String
+  kind         FundingKind
+  url          String?
+  amount       String? // free-form, e.g. "$750K", "up to $50k grant"
+  deadline     DateTime?
+  priorities   String? // the funder's stated priorities / rubric
+  fields       Json? // form fields extracted from the link + screenshots
+  status       FundingStatus        @default(scouted)
+  notes        String?
+  createdAt    DateTime             @default(now())
+  applications FundingApplication[]
+
+  @@index([status, deadline])
+}
+
+model FundingApplication {
+  id            String             @id @default(cuid())
+  opportunityId String
+  opportunity   FundingOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  archetype     String // funder archetype used to tailor
+  content       String
+  status        FundingStatus      @default(in_review)
+  createdAt     DateTime           @default(now())
+
+  @@index([opportunityId])
+}
