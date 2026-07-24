@@ -1,0 +1,173 @@
+import { Hono } from "hono";
+import type { FundingKind } from "@prisma/client";
+import { prisma } from "../../core/db";
+import { logger } from "../../core/logger";
+import { cached } from "../../core/cache/cache";
+import { parseOpportunityForm, type FormField } from "../../fundraising/intake";
+import { buildApplication } from "../../fundraising/application-builder";
+import { designDeck } from "../../fundraising/deck";
+import { adviseTreasury, formatAdvisory, type AdvisoryTopic } from "../../advisory/advisory";
+import type { FunderArchetype } from "../../fundraising/storyteller";
+
+/**
+ * The fundraising API the frontend consumes (mounted at /api). Flow: create an
+ * opportunity → intake its form (link + screenshot text) → build a tailored
+ * application and design a bespoke deck → review + approve. See docs/API.md.
+ */
+export const fundraising = new Hono();
+
+const FUNDING_KINDS: FundingKind[] = ["grant", "ecosystem", "investment", "accelerator", "angel"];
+const ARCHETYPES: FunderArchetype[] = ["ecosystem_grant", "rwa_fund", "category_vc", "angel"];
+const TOPICS: AdvisoryTopic[] = ["reserves", "allocation", "treasury"];
+
+// ── Opportunities ─────────────────────────────────────────────────────
+fundraising.get("/opportunities", async (c) => {
+  const items = await prisma.fundingOpportunity.findMany({ orderBy: { createdAt: "desc" } });
+  return c.json(items);
+});
+
+fundraising.post("/opportunities", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  if (!b.name || !b.funder || !FUNDING_KINDS.includes(b.kind)) {
+    return c.json({ error: `name, funder, and kind (${FUNDING_KINDS.join("|")}) are required` }, 400);
+  }
+  const opp = await prisma.fundingOpportunity.create({
+    data: {
+      name: b.name,
+      funder: b.funder,
+      kind: b.kind,
+      url: b.url ?? null,
+      amount: b.amount ?? null,
+      deadline: b.deadline ? new Date(b.deadline) : null,
+      priorities: b.priorities ?? null,
+      status: "scouted",
+    },
+  });
+  return c.json(opp, 201);
+});
+
+fundraising.get("/opportunities/:id", async (c) => {
+  const opp = await prisma.fundingOpportunity.findUnique({
+    where: { id: c.req.param("id") },
+    include: { applications: true, decks: true },
+  });
+  return opp ? c.json(opp) : c.json({ error: "not found" }, 404);
+});
+
+// ── Intake: form link + screenshot text → structured fields ───────────
+fundraising.post("/opportunities/:id/intake", async (c) => {
+  const id = c.req.param("id");
+  const opp = await prisma.fundingOpportunity.findUnique({ where: { id } });
+  if (!opp) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  if (!b.formText) return c.json({ error: "formText is required (page text + OCR/vision of the field screenshots)" }, 400);
+
+  try {
+    const intake = await parseOpportunityForm({ url: b.url ?? opp.url ?? undefined, formText: b.formText });
+    const updated = await prisma.fundingOpportunity.update({
+      where: { id },
+      data: {
+        fields: intake.fields as never,
+        priorities: intake.priorities ?? opp.priorities,
+        amount: intake.amount ?? opp.amount,
+        status: "drafting",
+      },
+    });
+    return c.json({ opportunity: updated, fields: intake.fields });
+  } catch (err) {
+    logger.error({ id, err: String(err) }, "api.intake.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
+
+// ── Build a tailored application ──────────────────────────────────────
+fundraising.post("/opportunities/:id/application", async (c) => {
+  const id = c.req.param("id");
+  const opp = await prisma.fundingOpportunity.findUnique({ where: { id } });
+  if (!opp) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  const archetype = b.archetype as FunderArchetype;
+  if (!ARCHETYPES.includes(archetype)) return c.json({ error: `archetype must be one of ${ARCHETYPES.join("|")}` }, 400);
+  const fields = (opp.fields as unknown as FormField[] | null) ?? [];
+  if (fields.length === 0) return c.json({ error: "no fields — run /intake first" }, 400);
+
+  try {
+    const built = await buildApplication({ funder: opp.funder, archetype, fields, priorities: opp.priorities ?? undefined });
+    const app = await prisma.fundingApplication.create({
+      data: { opportunityId: id, archetype, content: built.content, answers: built.answers as never, status: "in_review" },
+    });
+    await prisma.fundingOpportunity.update({ where: { id }, data: { status: "in_review" } });
+    return c.json({ application: app, flagged: built.flagged }, 201);
+  } catch (err) {
+    logger.error({ id, err: String(err) }, "api.application.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
+
+// ── Design / fetch a deck ─────────────────────────────────────────────
+fundraising.post("/opportunities/:id/deck", async (c) => {
+  const id = c.req.param("id");
+  const opp = await prisma.fundingOpportunity.findUnique({ where: { id } });
+  if (!opp) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  const archetype = b.archetype as FunderArchetype;
+  if (!ARCHETYPES.includes(archetype)) return c.json({ error: `archetype must be one of ${ARCHETYPES.join("|")}` }, 400);
+  const fresh = c.req.query("fresh") === "1";
+
+  try {
+    const reference = (await prisma.deckAsset.findFirst({ orderBy: { createdAt: "desc" } }))?.extractedText ?? undefined;
+    // Cache the expensive frontier design keyed by opportunity + archetype (bypass with ?fresh=1).
+    const content = fresh
+      ? (await designDeck({ funder: opp.funder, archetype, reference })).deck
+      : await cached(`deck:${id}:${archetype}`, 3600, async () => (await designDeck({ funder: opp.funder, archetype, reference })).deck);
+    const deck = await prisma.deck.create({
+      data: { opportunityId: id, title: content.title, audience: opp.funder, slides: content.slides as never, status: "in_review" },
+    });
+    return c.json(deck, 201);
+  } catch (err) {
+    logger.error({ id, err: String(err) }, "api.deck.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
+
+fundraising.get("/opportunities/:id/deck", async (c) => {
+  const deck = await prisma.deck.findFirst({
+    where: { opportunityId: c.req.param("id") },
+    orderBy: { createdAt: "desc" },
+  });
+  return deck ? c.json(deck) : c.json({ error: "no deck yet" }, 404);
+});
+
+// ── Upload the current deck / brand asset (reference grounding) ────────
+fundraising.post("/decks/upload", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  if (!b.label || !b.kind) return c.json({ error: "label and kind are required" }, 400);
+  const asset = await prisma.deckAsset.create({
+    data: { label: b.label, kind: b.kind, url: b.url ?? null, extractedText: b.extractedText ?? null, metadata: b.metadata ?? undefined },
+  });
+  return c.json(asset, 201);
+});
+
+// ── Advisory (reserves / allocation / treasury) ───────────────────────
+fundraising.get("/advisory", async (c) => {
+  const items = await prisma.advisoryNote.findMany({ orderBy: { createdAt: "desc" } });
+  return c.json(items);
+});
+
+fundraising.post("/advisory", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const topic = b.topic as AdvisoryTopic;
+  if (!TOPICS.includes(topic) || !b.situation) {
+    return c.json({ error: `topic (${TOPICS.join("|")}) and situation are required` }, 400);
+  }
+  try {
+    const res = await adviseTreasury({ topic, situation: b.situation });
+    const note = await prisma.advisoryNote.create({
+      data: { topic, title: `Treasury advisory: ${topic}`, body: formatAdvisory(res.allocation), data: res.allocation as never, status: "draft" },
+    });
+    return c.json(note, 201);
+  } catch (err) {
+    logger.error({ err: String(err) }, "api.advisory.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
