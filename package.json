@@ -18,6 +18,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "ingest": "tsx src/scripts/ingest.ts",
+    "ingest:piron": "tsx src/scripts/ingest-piron.ts",
     "worker": "tsx src/core/queue/worker.ts",
     "eval": "vitest run tests/eval",
     "test": "vitest run",
