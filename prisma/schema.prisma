@@ -160,6 +160,7 @@ enum NoteKind {
   macro
   em_market_note // per-market EM fixed-income read
   em_digest // periodic long-form digest across selected markets
+  equity_note // global equity desk read (single name)
 }
 
 enum NoteStatus {
