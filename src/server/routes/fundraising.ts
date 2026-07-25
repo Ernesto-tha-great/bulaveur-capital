@@ -7,6 +7,7 @@ import { parseOpportunityForm, type FormField } from "../../fundraising/intake";
 import { buildApplication } from "../../fundraising/application-builder";
 import { designDeck } from "../../fundraising/deck";
 import { adviseTreasury, formatAdvisory, type AdvisoryTopic } from "../../advisory/advisory";
+import { discoverAndStore } from "../../fundraising/discovery";
 import type { FunderArchetype } from "../../fundraising/storyteller";
 
 /**
@@ -44,6 +45,18 @@ fundraising.post("/opportunities", async (c) => {
     },
   });
   return c.json(opp, 201);
+});
+
+// Auto-scout funding opportunities for Piron → adds `scouted` opportunities.
+fundraising.post("/discovery/scout", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  try {
+    const res = await discoverAndStore(b.focus);
+    return c.json(res, 201);
+  } catch (err) {
+    logger.error({ err: String(err) }, "api.discovery.fail");
+    return c.json({ error: String(err) }, 502);
+  }
 });
 
 fundraising.get("/opportunities/:id", async (c) => {

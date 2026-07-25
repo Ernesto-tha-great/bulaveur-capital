@@ -11,6 +11,7 @@ import { checkFabrication } from "../agents/fabrication";
 import { extractAndStoreRecommendations } from "../agents/recommendations";
 import { syncMarketData } from "../tools/data/fred";
 import { notifyApproval } from "../tools/notify/telegram";
+import { discoverAndStore } from "../fundraising/discovery";
 import { recordMissionRun } from "../lib/run";
 
 /**
@@ -150,4 +151,23 @@ const weeklyCreditNote: Mission = {
     }),
 };
 
-export const missions = new MissionRegistry().register(morningBrief, opportunityScan, weeklyCreditNote);
+// ── Fundraising: auto-scout funding opportunities (populate the pipeline) ──
+const opportunityDiscovery: Mission = {
+  name: "opportunity-discovery",
+  cron: "0 9 * * 1", // Mondays 09:00 UTC
+  description: "Scout grant/ecosystem/VC opportunities for Piron → add to the pipeline as `scouted`.",
+  run: () =>
+    recordMissionRun("opportunity-discovery", async () => {
+      const ledger = new BudgetLedger();
+      const res = await discoverAndStore(undefined, ledger);
+      logger.info({ ...res, costUsd: ledger.totalUsd.toFixed(4) }, "opportunity-discovery.queued");
+      return { ledger };
+    }),
+};
+
+export const missions = new MissionRegistry().register(
+  morningBrief,
+  opportunityScan,
+  weeklyCreditNote,
+  opportunityDiscovery,
+);
