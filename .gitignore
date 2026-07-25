@@ -3,6 +3,8 @@ dist/
 
 # Private working notes — see README.md for the public doc.
 CONTEXT.md
+# Private operational checklist (keys, DB URLs, what to provide to run live).
+ASKS.md
 
 .env
 .env.*

@@ -4,6 +4,7 @@ import { logger } from "../../core/logger";
 import { getMarketSnapshot } from "../../tools/data/fred";
 import { allMarkets, getMarket } from "../../markets/registry";
 import { runMarketDesk, formatMarketNote, rankIdeas } from "../../agents/em-desk";
+import { runEquityDesk, formatEquityNote, rankEquityIdeas } from "../../agents/equity-desk";
 import { checkFabrication } from "../../agents/fabrication";
 import { missions } from "../../missions/index";
 import { makeQueue } from "../../core/queue/queue";
@@ -92,6 +93,38 @@ platform.post("/research/desk", async (c) => {
     return c.json({ note, ideas: rankIdeas(result.read.ideas), flagged: fab.flagged }, 201);
   } catch (err) {
     logger.error({ market: code, err: String(err) }, "api.desk.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
+
+/** Run the global equity desk on one name → store an equity_note + recommendations. */
+platform.post("/research/equity", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const ticker = String(b.ticker ?? "").trim();
+  if (!ticker) return c.json({ error: "ticker is required (US-listed)" }, 400);
+  try {
+    const result = await runEquityDesk(ticker);
+    const body = formatEquityNote(result);
+    const fab = checkFabrication(body, result.dataContext);
+    const note = await prisma.researchNote.create({
+      data: { kind: "equity_note", title: `${result.entity} (${result.ticker}) equity desk`, body, status: "in_review" },
+    });
+    for (const i of rankEquityIdeas(result.read.ideas)) {
+      await prisma.recommendation.create({
+        data: {
+          noteId: note.id,
+          action: i.action,
+          rationale: `${i.thesis} Read-through: ${i.readThrough}`,
+          conviction: i.conviction,
+          actionability: i.actionability,
+          shareability: i.shareability,
+          horizon: i.horizon,
+        },
+      });
+    }
+    return c.json({ note, ideas: rankEquityIdeas(result.read.ideas), flagged: fab.flagged }, 201);
+  } catch (err) {
+    logger.error({ ticker, err: String(err) }, "api.equity.fail");
     return c.json({ error: String(err) }, 502);
   }
 });

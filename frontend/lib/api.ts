@@ -104,6 +104,7 @@ export const api = {
   markets: () => req<Market[]>("/api/markets"),
   snapshot: (market: string) => req<{ market: string; observations: unknown[] }>(`/api/market/snapshot?market=${market}`),
   runDesk: (market: string) => req<{ note: ResearchNote; ideas: unknown[]; flagged: string[] }>("/api/research/desk", { method: "POST", body: JSON.stringify({ market }) }),
+  runEquity: (ticker: string) => req<{ note: ResearchNote; ideas: unknown[]; flagged: string[] }>("/api/research/equity", { method: "POST", body: JSON.stringify({ ticker }) }),
   notes: () => req<ResearchNote[]>("/api/research/notes"),
   recommendations: () => req<Recommendation[]>("/api/research/recommendations"),
   missions: () => req<Mission[]>("/api/missions"),

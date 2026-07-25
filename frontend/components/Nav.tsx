@@ -7,7 +7,7 @@ const LINKS = [
   {
     group: "Research",
     items: [
-      { href: "/research", label: "Fixed Income" },
+      { href: "/research", label: "Research" },
       { href: "/advisory", label: "Treasury Advisory" },
     ],
   },
