@@ -8,6 +8,8 @@ import { buildApplication } from "../../fundraising/application-builder";
 import { designDeck } from "../../fundraising/deck";
 import { adviseTreasury, formatAdvisory, type AdvisoryTopic } from "../../advisory/advisory";
 import { discoverAndStore } from "../../fundraising/discovery";
+import { transcribeScreenshots } from "../../fundraising/vision";
+import { extractPdfTextFromBase64, extractPdfTextFromUrl } from "../../fundraising/pdf";
 import type { FunderArchetype } from "../../fundraising/storyteller";
 
 /**
@@ -73,10 +75,20 @@ fundraising.post("/opportunities/:id/intake", async (c) => {
   const opp = await prisma.fundingOpportunity.findUnique({ where: { id } });
   if (!opp) return c.json({ error: "not found" }, 404);
   const b = await c.req.json().catch(() => ({}));
-  if (!b.formText) return c.json({ error: "formText is required (page text + OCR/vision of the field screenshots)" }, 400);
+  // Vision path: transcribe uploaded field screenshots, else use provided formText.
+  let formText: string | undefined = b.formText;
+  if (!formText && Array.isArray(b.images) && b.images.length > 0) {
+    try {
+      formText = await transcribeScreenshots(b.images);
+    } catch (err) {
+      logger.error({ id, err: String(err) }, "api.intake.vision.fail");
+      return c.json({ error: `vision transcription failed: ${String(err)}` }, 502);
+    }
+  }
+  if (!formText) return c.json({ error: "provide formText, or images (field screenshots as URLs/data URIs)" }, 400);
 
   try {
-    const intake = await parseOpportunityForm({ url: b.url ?? opp.url ?? undefined, formText: b.formText });
+    const intake = await parseOpportunityForm({ url: b.url ?? opp.url ?? undefined, formText });
     const updated = await prisma.fundingOpportunity.update({
       where: { id },
       data: {
@@ -155,8 +167,20 @@ fundraising.get("/opportunities/:id/deck", async (c) => {
 fundraising.post("/decks/upload", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   if (!b.label || !b.kind) return c.json({ error: "label and kind are required" }, 400);
+
+  // Extract text from an uploaded PDF (base64) or a PDF URL, to ground new designs.
+  let extractedText: string | undefined = b.extractedText;
+  try {
+    if (!extractedText && b.pdfBase64) extractedText = await extractPdfTextFromBase64(b.pdfBase64);
+    else if (!extractedText && typeof b.url === "string" && b.url.toLowerCase().endsWith(".pdf")) {
+      extractedText = await extractPdfTextFromUrl(b.url);
+    }
+  } catch (err) {
+    logger.warn({ err: String(err) }, "api.deckupload.pdf.fail");
+  }
+
   const asset = await prisma.deckAsset.create({
-    data: { label: b.label, kind: b.kind, url: b.url ?? null, extractedText: b.extractedText ?? null, metadata: b.metadata ?? undefined },
+    data: { label: b.label, kind: b.kind, url: b.url ?? null, extractedText: extractedText ?? null, metadata: b.metadata ?? undefined },
   });
   return c.json(asset, 201);
 });
