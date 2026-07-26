@@ -6,7 +6,8 @@ import { env } from "../config/env";
  * Tiers (cheapest → most capable):
  *   T0 local    — runs on your Mac via Ollama. ~$0. Private by construction.
  *   T1 open     — cheap cloud-open models via OpenRouter (GLM, Kimi, DeepSeek, Mistral).
- *   T2 frontier — Claude, direct. Reserve for hard reasoning / judging / final drafts.
+ *   T2 frontier — powerful multimodal models via OpenRouter (Gemini, Grok). Reserve
+ *                 for hard reasoning / judging / vision / final drafts. No Anthropic dep.
  *
  * Costs are USD per 1M tokens, used by the router's budget accounting. Keep them
  * roughly current; exact numbers matter less than relative ordering.
@@ -86,24 +87,24 @@ export const CATALOG = {
     preference: 2,
   },
 
-  // ── T2 frontier (Anthropic) ─────────────────────────────────────────
+  // ── T2 frontier (OpenRouter — powerful multimodal) ──────────────────
   frontier: {
-    id: env.MODEL_FRONTIER, // claude-sonnet-4-6
+    id: env.MODEL_FRONTIER, // google/gemini-2.5-flash (multimodal, cheap, strong)
     tier: "frontier",
-    provider: "anthropic",
-    costInPer1M: 3.0,
-    costOutPer1M: 15.0,
-    contextWindow: 200_000,
+    provider: "openrouter",
+    costInPer1M: 0.3,
+    costOutPer1M: 2.5,
+    contextWindow: 1_000_000,
     capabilities: ["reasoning", "extraction", "draft", "judge", "vision"],
     preference: 3,
   },
   frontierHard: {
-    id: env.MODEL_FRONTIER_HARD, // claude-opus-4-8
+    id: env.MODEL_FRONTIER_HARD, // x-ai/grok-4.5 (top reasoning, multimodal)
     tier: "frontier",
-    provider: "anthropic",
-    costInPer1M: 15.0,
-    costOutPer1M: 75.0,
-    contextWindow: 200_000,
+    provider: "openrouter",
+    costInPer1M: 2.0,
+    costOutPer1M: 6.0,
+    contextWindow: 500_000,
     capabilities: ["reasoning", "draft", "judge", "vision"],
     preference: 4,
   },

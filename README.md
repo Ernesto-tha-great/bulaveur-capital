@@ -136,8 +136,8 @@ pnpm dev                      # or: run the API + scheduler + worker always-on
 |-----|---------|------|---------|
 | Rates / macro data | [FRED](https://fred.stlouisfed.org/docs/api/api_key.html) | Free | `FRED_API_KEY` |
 | Credit filings | SEC EDGAR | Free, no key | `SEC_USER_AGENT` (`"Name email"`) |
-| Reasoning (T1) | [OpenRouter](https://openrouter.ai) | ¢ per call | `OPENROUTER_API_KEY` |
-| Final notes / judging (T2) | [Anthropic](https://console.anthropic.com) | $ per call | `ANTHROPIC_API_KEY` |
+| Reasoning (T1) | [OpenRouter](https://openrouter.ai) — GLM-4.6 | ¢ per call | `OPENROUTER_API_KEY` |
+| Frontier / judging / vision (T2) | [OpenRouter](https://openrouter.ai) — Gemini 2.5 Flash / Grok 4.5 | ¢–$ per call | `OPENROUTER_API_KEY` |
 | Local models (T0) | [Ollama](https://ollama.com) | Free | `OLLAMA_BASE_URL` |
 | Publish to X | [X developer](https://developer.x.com) OAuth2 (`tweet.write`) | Free tier | `X_ACCESS_TOKEN` |
 | Newsletter | [Resend](https://resend.com) | Free tier | `RESEND_API_KEY` |

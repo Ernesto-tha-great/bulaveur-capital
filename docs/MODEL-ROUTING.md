@@ -8,7 +8,7 @@ The single most important "senior AI engineer" skill in a lean budget: **send ea
 |------|----------|--------|--------------------------|
 | **T0 — Local** | Ollama (your M2, 16GB) | `qwen2.5:7b`, `llama3.2:3b`, `nomic-embed-text` | Bulk/high-volume, private data that must not leave the machine, classification, extraction, embeddings, first drafts. **~$0.** |
 | **T1 — Cheap cloud-open** | OpenRouter | `z-ai/glm-4.6`, `moonshotai/kimi-k2`, `deepseek/deepseek-chat`, `mistralai/mistral-small` | Real reasoning, long context, agentic tool loops, anything T0 fumbles. Pennies per call. |
-| **T2 — Frontier** | Anthropic (direct) | `claude-sonnet-4-6`, `claude-opus-4-8` | Hard multi-step reasoning, final client-facing drafts, **LLM-as-judge** evals, anything correctness-critical. |
+| **T2 — Frontier** | OpenRouter | `google/gemini-2.5-flash` (multimodal), `x-ai/grok-4.5` (hard) | Hard multi-step reasoning, **vision** (form screenshots), final client-facing drafts, **LLM-as-judge** evals, anything correctness-critical. Powerful but far cheaper than Claude Opus. |
 
 > Embeddings: `nomic-embed-text` (local, free) by default; fall back to a hosted embed model only if quality demands it.
 
@@ -62,6 +62,6 @@ All three return AI-SDK `LanguageModel`s, so `generateText` / `generateObject` /
 
 Pin the catalog in `src/core/models/catalog.ts`. Update ids as models evolve (use `/claude-api` skill or OpenRouter's model list). As of mid-2026 the defaults are:
 
-- Frontier: `claude-opus-4-8` (hard), `claude-sonnet-4-6` (default frontier).
+- Frontier (via OpenRouter): `x-ai/grok-4.5` (hard), `google/gemini-2.5-flash` (default frontier, multimodal). Anthropic Claude remains a drop-in option — set `ANTHROPIC_API_KEY` and point `MODEL_FRONTIER*` at `claude-*`.
 - Open via OpenRouter: `z-ai/glm-4.6`, `moonshotai/kimi-k2`, `deepseek/deepseek-chat`, `mistralai/mistral-small-latest`.
 - Local via Ollama: `qwen2.5:7b` (default), `llama3.2:3b` (fast), `nomic-embed-text` (embed).
