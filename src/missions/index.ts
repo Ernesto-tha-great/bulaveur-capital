@@ -1,26 +1,27 @@
-import { complianceCheck, requestApproval } from "../core/approval/approval";
+import { complianceCheck } from "../core/approval/approval";
 import { logger } from "../core/logger";
 import { BudgetLedger } from "../core/models/model-router";
 import { prisma } from "../core/db";
 import { MissionRegistry, type Mission } from "../core/schedule/scheduler";
-import { draftMorningBrief, splitThread } from "../agents/macro";
+import { draftMorningBrief } from "../agents/macro";
 import { scanOpportunities } from "../agents/rv";
 import { buildWeeklyNote } from "../agents/strategist";
 import { critique } from "../agents/critic";
 import { checkFabrication } from "../agents/fabrication";
+import { draftTweet } from "../agents/tweet";
 import { extractAndStoreRecommendations } from "../agents/recommendations";
 import { syncMarketData } from "../tools/data/fred";
-import { notifyApproval } from "../tools/notify/telegram";
 import { discoverAndStore } from "../fundraising/discovery";
 import { recordMissionRun } from "../lib/run";
+import { DISCLAIMER } from "../lib/export";
 
 /**
  * Bulaveur Capital's autonomous research missions. Each: gather data → research →
- * compliance + fabrication guardrail → queue for approval (Telegram) → publish on
- * approval. Every run is recorded (AgentRun) + traced. Cron is UTC.
+ * compliance + fabrication guardrail → store a ResearchNote (article + a draft
+ * tweet). Nothing auto-publishes: the console surfaces the article, a copy-paste
+ * tweet, and .md/.docx exports for manual newsletter posting. Cron is UTC.
  */
-export const DISCLAIMER =
-  "Not investment advice. Informational only. Do your own research. — Bulaveur Capital";
+export { DISCLAIMER };
 
 const COMPLIANCE = {
   requiredDisclaimer: DISCLAIMER,
@@ -37,37 +38,32 @@ function collectIssues(complianceIssues: string[], fabFlagged: string[], critiqu
   ];
 }
 
-// ── Morning brief (X thread) ──────────────────────────────────────────
+// ── Morning brief ─────────────────────────────────────────────────────
 const morningBrief: Mission = {
   name: "morning-brief",
   cron: "30 11 * * 1-5", // weekdays 11:30 UTC (~06:30 ET pre-open)
-  description: "Sync data → draft brief → compliance + fabrication check → approval → X thread.",
+  description: "Sync data → draft brief → compliance + fabrication check → store note + draft tweet.",
   run: () =>
     recordMissionRun("morning-brief", async () => {
       await syncMarketData();
       const brief = await draftMorningBrief();
       const fab = checkFabrication(brief.text, brief.dataContext);
       const checked = complianceCheck(brief.text, COMPLIANCE);
-      const { lead, parts } = splitThread(checked.text);
+      const tweet = await draftTweet(checked.text, brief.ledger);
       const issues = collectIssues(checked.issues, fab.flagged);
-
-      const item = await requestApproval({
-        kind: "x_post",
-        summary: `Morning brief (${brief.dataAsOf})${issues.length ? " ⚠️" : ""} — ${parts.length + 1} posts`,
-        payload: { channel: "x", lead, parts, issues },
-        autoApprove: false,
+      await prisma.researchNote.create({
+        data: { kind: "morning_brief", title: `Morning brief ${brief.dataAsOf}`, body: checked.text, draftTweet: tweet, status: "in_review" },
       });
-      await notifyApproval(item.id, `Morning brief (${brief.dataAsOf})`);
-      logger.info({ issues: issues.length, costUsd: brief.ledger.totalUsd.toFixed(4) }, "morning-brief.queued");
+      logger.info({ issues: issues.length, costUsd: brief.ledger.totalUsd.toFixed(4) }, "morning-brief.stored");
       return { ledger: brief.ledger };
     }),
 };
 
-// ── Intraday opportunity scan (X thread) ──────────────────────────────
+// ── Intraday opportunity scan ─────────────────────────────────────────
 const opportunityScan: Mission = {
   name: "opportunity-scan",
   cron: "0 13,15,17,19 * * 1-5", // every 2h during US session
-  description: "RVAgent screen → opportunity note → compliance/fabrication → approval → X.",
+  description: "RVAgent screen → opportunity note → compliance/fabrication → store note + draft tweet.",
   run: () =>
     recordMissionRun("opportunity-scan", async () => {
       const ledger = new BudgetLedger();
@@ -85,37 +81,26 @@ const opportunityScan: Mission = {
         .join("\n\n");
       const fab = checkFabrication(body, dataContext);
       const checked = complianceCheck(body, COMPLIANCE);
-      const note = await prisma.researchNote.create({
+      const tweet = await draftTweet(checked.text, ledger);
+      await prisma.researchNote.create({
         data: {
           kind: "opportunity",
           title: `Opportunity scan ${new Date().toISOString().slice(0, 10)}`,
           body: checked.text,
+          draftTweet: tweet,
           status: "in_review",
         },
       });
-      const issues = collectIssues(checked.issues, fab.flagged);
-      const item = await requestApproval({
-        kind: "x_post",
-        summary: `Opportunity scan (${opportunities.length})${issues.length ? " ⚠️" : ""}`,
-        payload: {
-          channel: "x",
-          lead: `RV / positioning ideas — ${new Date().toISOString().slice(0, 10)}`,
-          parts: checked.text.split("\n\n"),
-          noteId: note.id,
-          issues,
-        },
-        autoApprove: false,
-      });
-      await notifyApproval(item.id, "Opportunity scan");
+      logger.info({ ideas: opportunities.length, flagged: fab.flagged.length }, "opportunity-scan.stored");
       return { ledger };
     }),
 };
 
-// ── Weekly deep credit note (newsletter + X teaser) ───────────────────
+// ── Weekly deep credit note ───────────────────────────────────────────
 const weeklyCreditNote: Mission = {
   name: "weekly-credit-note",
   cron: "0 14 * * 3", // Wednesdays 14:00 UTC
-  description: "Multi-agent weekly note (macro+credit+RV) → critic → recs → approval → newsletter.",
+  description: "Multi-agent weekly note (macro+credit+RV) → critic → recs → store note + draft tweet.",
   run: () =>
     recordMissionRun("weekly-credit-note", async () => {
       const issuer = await prisma.issuer.findFirst({ orderBy: { createdAt: "asc" } });
@@ -126,27 +111,14 @@ const weeklyCreditNote: Mission = {
       const crit = await critique(note.text, note.dataContext, note.ledger);
       const fab = checkFabrication(note.text, note.dataContext);
       const checked = complianceCheck(note.text, COMPLIANCE);
+      const tweet = await draftTweet(checked.text, note.ledger);
 
       const rn = await prisma.researchNote.create({
-        data: { kind: "credit_note", title: `Weekly Credit Note: ${name}`, body: checked.text, status: "in_review" },
+        data: { kind: "credit_note", title: `Weekly Credit Note: ${name}`, body: checked.text, draftTweet: tweet, status: "in_review" },
       });
       const recs = await extractAndStoreRecommendations(rn.id, checked.text);
       const issues = collectIssues(checked.issues, fab.flagged, crit.approved ? [] : crit.issues);
-
-      const item = await requestApproval({
-        kind: "newsletter",
-        summary: `Weekly credit note: ${name}${issues.length ? " ⚠️" : ""} (${recs} recs)`,
-        payload: {
-          channel: "newsletter",
-          subject: `Bulaveur Capital — Weekly Credit Note: ${name}`,
-          text: checked.text,
-          noteId: rn.id,
-          issues,
-        },
-        autoApprove: false,
-      });
-      await notifyApproval(item.id, `Weekly credit note: ${name}`);
-      logger.info({ recs, approved: crit.approved, costUsd: note.ledger.totalUsd.toFixed(4) }, "weekly-note.queued");
+      logger.info({ recs, approved: crit.approved, issues: issues.length, costUsd: note.ledger.totalUsd.toFixed(4) }, "weekly-note.stored");
       return { ledger: note.ledger };
     }),
 };
@@ -160,7 +132,7 @@ const opportunityDiscovery: Mission = {
     recordMissionRun("opportunity-discovery", async () => {
       const ledger = new BudgetLedger();
       const res = await discoverAndStore(undefined, ledger);
-      logger.info({ ...res, costUsd: ledger.totalUsd.toFixed(4) }, "opportunity-discovery.queued");
+      logger.info({ ...res, costUsd: ledger.totalUsd.toFixed(4) }, "opportunity-discovery.stored");
       return { ledger };
     }),
 };
