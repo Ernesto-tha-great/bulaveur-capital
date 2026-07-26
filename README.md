@@ -2,19 +2,20 @@
 
 [![CI](https://github.com/Ernesto-tha-great/bulaveur-capital/actions/workflows/ci.yml/badge.svg)](https://github.com/Ernesto-tha-great/bulaveur-capital/actions/workflows/ci.yml)
 
-**An autonomous fixed-income research firm.** It wakes on a schedule, ingests
-rates / credit / macro market data, runs a team of specialist research agents,
-and publishes analyst-grade briefs, trade ideas, and a weekly credit note to X
-and email — with **every artifact gated by a compliance check and a human
-approval** before it goes out.
+**An autonomous fixed-income (and equity) research firm.** It wakes on a schedule,
+ingests rates / credit / macro / equity data, runs a team of specialist research
+agents, and delivers analyst-grade briefs, trade ideas, and a weekly credit note
+**to a console** — each as an article, a copy-paste **draft tweet**, and **`.md` /
+`.docx` exports** for manual newsletter posting. Every artifact is gated by a
+compliance + fabrication check.
 
 Think of it as a small research desk that runs itself: data in, research done,
-compliance cleared, you tap *approve*, it publishes. The whole loop is traced
-for cost and quality.
+compliance cleared, artifacts on your console to review, copy, and post yourself.
+The whole loop is traced for cost and quality.
 
 ```
 schedule → ingest data → multi-agent research → compliance + fabrication guard
-        → human approval → publish (X / newsletter) → trace cost & quality
+        → console (article + draft tweet + .md/.docx) → trace cost & quality
 ```
 
 > **Not investment advice.** Everything this system produces is informational
@@ -34,11 +35,12 @@ A production agentic system built the way a senior AI engineer would, not a demo
   fabrication guard** hard-fails any number in a draft that can't be traced back
   to the underlying data.
 - **Cost-routed models** — a 3-tier router sends each task to the cheapest model
-  that can do it well: local (Ollama) for extraction/first drafts → open models
-  via OpenRouter for reasoning → frontier (Claude) for final notes and judging.
-- **Human-in-the-loop autonomy** — it runs unattended on a cron schedule, but
-  financial content never publishes without a compliance pass **and** a one-tap
-  human approval (delivered to Telegram).
+  that can do it well (all via OpenRouter): local (Ollama) for extraction/first
+  drafts → open (GLM-4.6) for reasoning → frontier (Gemini/Grok) for final notes,
+  vision, and judging.
+- **Human-in-the-loop by design** — it runs unattended on a cron schedule, but
+  nothing auto-publishes: every artifact clears a compliance + fabrication check
+  and lands on the console for you to review, copy, and post yourself.
 - **Observable** — every mission run is recorded (status, cost, tokens) and
   traced to Langfuse, so routing and quality can be tuned from real data.
 
@@ -55,13 +57,13 @@ A production agentic system built the way a senior AI engineer would, not a demo
 │ Grounding     RAG over FRED data + SEC filings (pgvector,   │
 │               hybrid search + rerank) + fabrication guard   │
 ├────────────────────────────────────────────────────────────┤
-│ Models        3-tier router: local → open (OpenRouter) →    │
-│               frontier (Claude); budget-capped per run      │
+│ Models        3-tier router, all via OpenRouter: local →    │
+│               open (GLM) → frontier (Gemini/Grok); capped    │
 ├────────────────────────────────────────────────────────────┤
-│ Safety        complianceCheck → human approval (Telegram)   │
-│               before any publish                            │
+│ Safety        complianceCheck + fabrication guard on every  │
+│               artifact (no auto-publish)                    │
 ├────────────────────────────────────────────────────────────┤
-│ Distribution  X threads · Resend newsletter (pluggable)     │
+│ Delivery      Console: article + draft tweet + .md/.docx    │
 ├────────────────────────────────────────────────────────────┤
 │ Platform      Hono API · Postgres+pgvector · Redis · tsx ·  │
 │               Langfuse traces                               │
@@ -75,9 +77,9 @@ Full detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 
 | Mission | Cadence (UTC) | Pipeline |
 |---------|---------------|----------|
-| `morning-brief` | Weekdays 11:30 | FRED sync → **MacroAgent** regime read → X-thread brief → compliance + fabrication guard → approval → **X thread** |
-| `opportunity-scan` | Every 2h, US session | **RVAgent** screen → opportunity note → guards → approval → **X thread** |
-| `weekly-credit-note` | Wed 14:00 | EDGAR→RAG + macro/credit/RV workers → synthesis → **CriticAgent** → recommendations → approval → **newsletter** |
+| `morning-brief` | Weekdays 11:30 | FRED sync → **MacroAgent** regime read → compliance + fabrication guard → **note + draft tweet** |
+| `opportunity-scan` | Every 2h, US session | **RVAgent** screen → opportunity note → guards → **note + draft tweet** |
+| `weekly-credit-note` | Wed 14:00 | EDGAR→RAG + macro/credit/RV workers → synthesis → **CriticAgent** → recommendations → **note + draft tweet** |
 
 ## Emerging-markets desks
 
@@ -122,12 +124,11 @@ pnpm verify                   # health-check the model tiers
 pnpm sync:data                # pull FRED market data (needs FRED_API_KEY)
 pnpm seed:watchlist           # seed issuers for the weekly note
 pnpm ingest                   # pull SEC filings into RAG (needs SEC_USER_AGENT)
-pnpm mission morning-brief    # draft → guards → queues an approval item
+pnpm mission morning-brief    # draft → guards → stores a note + draft tweet
+pnpm equity AAPL              # global equity desk on one name
 
-# approve it → the X thread posts:
-curl -X POST localhost:8080/approvals/<id>/approved
-
-pnpm dev                      # or: run the API + scheduler + worker always-on
+pnpm dev                      # API + scheduler + worker
+# then in ./frontend: pnpm dev — review articles, copy the tweet, download .md/.docx
 ```
 
 ### The accounts you need
@@ -138,31 +139,30 @@ pnpm dev                      # or: run the API + scheduler + worker always-on
 | Credit filings | SEC EDGAR | Free, no key | `SEC_USER_AGENT` (`"Name email"`) |
 | Reasoning (T1) | [OpenRouter](https://openrouter.ai) — GLM-4.6 | ¢ per call | `OPENROUTER_API_KEY` |
 | Frontier / judging / vision (T2) | [OpenRouter](https://openrouter.ai) — Gemini 2.5 Flash / Grok 4.5 | ¢–$ per call | `OPENROUTER_API_KEY` |
+| Equity fundamentals | SEC XBRL | Free, no key | `SEC_USER_AGENT` |
 | Local models (T0) | [Ollama](https://ollama.com) | Free | `OLLAMA_BASE_URL` |
-| Publish to X | [X developer](https://developer.x.com) OAuth2 (`tweet.write`) | Free tier | `X_ACCESS_TOKEN` |
-| Newsletter | [Resend](https://resend.com) | Free tier | `RESEND_API_KEY` |
-| Approvals to phone | Telegram bot (`@BotFather`) | Free | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 | Traces | [Langfuse](https://cloud.langfuse.com) | Free tier | `LANGFUSE_*` |
 
-You can start with just **FRED + one model tier** — that's enough to produce and
-review a morning brief. Wire the rest as you go.
+You can start with just **FRED + an OpenRouter key** — that's enough to produce and
+review a brief on the console. Wire the rest as you go. (No X/newsletter keys:
+research is delivered on the console for manual posting.)
 
 ## ⚖️ Compliance
 
-Compliance is non-negotiable and built into the publish path, not bolted on:
+Compliance is non-negotiable and runs on every artifact before you see it:
 
-- Every published artifact carries the disclaimer *"Not investment advice.
-  Informational only. Do your own research."*
+- Every artifact carries the disclaimer *"Not investment advice. Informational
+  only. Do your own research."*
 - Banned hype phrases (`guaranteed return`, `risk-free`, `can't lose`) **hard-fail**
   the check.
-- Financial content defaults to `autoApprove: false` — nothing publishes without a
-  human tapping approve.
 - The **fabrication guard** flags any figure in a draft that doesn't trace to
-  ingested data, so the reviewer sees it before it's posted.
+  ingested data, so you see it before you post anything.
+- Nothing auto-publishes — you review the article + draft tweet on the console and
+  post manually.
 
 > **You are responsible for your own regulatory posture.** Treat the output as
-> published market commentary and consult counsel before operating a public
-> account in your jurisdiction (e.g. rules on personalized advice / registration).
+> market commentary and consult counsel before posting publicly in your
+> jurisdiction (e.g. rules on personalized advice / registration).
 
 ## Commands
 

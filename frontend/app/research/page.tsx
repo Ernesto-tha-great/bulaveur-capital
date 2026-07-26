@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, type ResearchNote } from "@/lib/api";
 import { useApi } from "@/components/hooks";
 
 export default function Research() {
@@ -86,26 +86,52 @@ export default function Research() {
       {notes.error && <p className="err">{notes.error}</p>}
       {notes.data?.length === 0 && <p className="muted">No notes yet — run a desk above.</p>}
       {notes.data?.map((n) => (
-        <div key={n.id} className="card" style={{ marginBottom: 12 }}>
-          <div className="row between">
-            <h3>{n.title}</h3>
-            <span className="badge">{n.status}</span>
-          </div>
-          <p className="pre">
-            {n.body.slice(0, 600)}
-            {n.body.length > 600 ? "…" : ""}
-          </p>
-          {n.recommendations && n.recommendations.length > 0 && (
-            <div className="tag-row">
-              {n.recommendations.map((r) => (
-                <span key={r.id} className="badge blue">
-                  {r.action.toUpperCase()} · conv {r.conviction} · act {r.actionability} · shr {r.shareability}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <NoteCard key={n.id} note={n} />
       ))}
+    </div>
+  );
+}
+
+function NoteCard({ note }: { note: ResearchNote }) {
+  const [copied, setCopied] = useState(false);
+  async function copyTweet() {
+    if (!note.draftTweet) return;
+    await navigator.clipboard.writeText(note.draftTweet);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+  return (
+    <div className="card" style={{ marginBottom: 12 }}>
+      <div className="row between">
+        <h3>{note.title}</h3>
+        <span className="badge">{note.status}</span>
+      </div>
+      <p className="pre">
+        {note.body.slice(0, 700)}
+        {note.body.length > 700 ? "…" : ""}
+      </p>
+      {note.recommendations && note.recommendations.length > 0 && (
+        <div className="tag-row">
+          {note.recommendations.map((r) => (
+            <span key={r.id} className="badge blue">
+              {r.action.toUpperCase()} · conv {r.conviction} · act {r.actionability} · shr {r.shareability}
+            </span>
+          ))}
+        </div>
+      )}
+      {note.draftTweet && (
+        <div style={{ marginTop: 12 }}>
+          <div className="stat-label">Draft tweet (copy &amp; post manually)</div>
+          <div className="pre" style={{ marginTop: 4 }}>{note.draftTweet}</div>
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 12, gap: 8 }}>
+        {note.draftTweet && (
+          <button className="btn small" onClick={copyTweet}>{copied ? "Copied ✓" : "Copy tweet"}</button>
+        )}
+        <a className="btn ghost small" href={api.exportUrl(note.id, "md")}>Download .md</a>
+        <a className="btn ghost small" href={api.exportUrl(note.id, "docx")}>Download .docx</a>
+      </div>
     </div>
   );
 }

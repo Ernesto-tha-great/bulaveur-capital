@@ -6,6 +6,8 @@ import { allMarkets, getMarket } from "../../markets/registry";
 import { runMarketDesk, formatMarketNote, rankIdeas } from "../../agents/em-desk";
 import { runEquityDesk, formatEquityNote, rankEquityIdeas } from "../../agents/equity-desk";
 import { checkFabrication } from "../../agents/fabrication";
+import { draftTweet } from "../../agents/tweet";
+import { noteToMarkdown, noteToDocx, slugify } from "../../lib/export";
 import { missions } from "../../missions/index";
 import { makeQueue } from "../../core/queue/queue";
 
@@ -73,8 +75,9 @@ platform.post("/research/desk", async (c) => {
     const result = await runMarketDesk(code);
     const body = formatMarketNote(result);
     const fab = checkFabrication(body, result.dataContext);
+    const tweet = await draftTweet(body, result.ledger);
     const note = await prisma.researchNote.create({
-      data: { kind: "em_market_note", market: result.market.code, title: `${result.market.name} EM FI desk`, body, status: "in_review" },
+      data: { kind: "em_market_note", market: result.market.code, title: `${result.market.name} EM FI desk`, body, draftTweet: tweet, status: "in_review" },
     });
     for (const i of rankIdeas(result.read.ideas)) {
       await prisma.recommendation.create({
@@ -106,8 +109,9 @@ platform.post("/research/equity", async (c) => {
     const result = await runEquityDesk(ticker);
     const body = formatEquityNote(result);
     const fab = checkFabrication(body, result.dataContext);
+    const tweet = await draftTweet(body, result.ledger);
     const note = await prisma.researchNote.create({
-      data: { kind: "equity_note", title: `${result.entity} (${result.ticker}) equity desk`, body, status: "in_review" },
+      data: { kind: "equity_note", title: `${result.entity} (${result.ticker}) equity desk`, body, draftTweet: tweet, status: "in_review" },
     });
     for (const i of rankEquityIdeas(result.read.ideas)) {
       await prisma.recommendation.create({
@@ -127,6 +131,37 @@ platform.post("/research/equity", async (c) => {
     logger.error({ ticker, err: String(err) }, "api.equity.fail");
     return c.json({ error: String(err) }, 502);
   }
+});
+
+// ── Research note detail + export (.md / .docx for manual posting) ────
+platform.get("/research/notes/:id", async (c) => {
+  const note = await prisma.researchNote.findUnique({
+    where: { id: c.req.param("id") },
+    include: { recommendations: true },
+  });
+  return note ? c.json(note) : c.json({ error: "not found" }, 404);
+});
+
+platform.get("/research/notes/:id/export", async (c) => {
+  const note = await prisma.researchNote.findUnique({ where: { id: c.req.param("id") } });
+  if (!note) return c.json({ error: "not found" }, 404);
+  const format = c.req.query("format") === "docx" ? "docx" : "md";
+  const filename = `${slugify(note.title)}.${format}`;
+
+  if (format === "md") {
+    return c.body(noteToMarkdown(note.title, note.body), 200, {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    });
+  }
+  const buf = await noteToDocx(note.title, note.body);
+  return new Response(new Uint8Array(buf), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
 });
 
 // ── Missions (autonomy) ───────────────────────────────────────────────

@@ -177,6 +177,7 @@ model ResearchNote {
   market      String? // desk/market code this note covers, e.g. "MX"
   title       String
   body        String
+  draftTweet  String? // copy-paste tweet drafted from the article (manual posting)
   status      NoteStatus  @default(draft)
   publishedAt DateTime?
   createdAt   DateTime    @default(now())

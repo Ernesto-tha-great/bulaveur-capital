@@ -24,15 +24,15 @@ Verify: `curl https://<domain>/health` → `{ ok: true }`.
 docker compose -f docker-compose.prod.yml exec app pnpm sync:data      # pull real market data
 docker compose -f docker-compose.prod.yml exec app pnpm mission morning-brief
 # → creates an ApprovalItem; you get a Telegram tap-to-approve link.
-# Approve → the thread posts. TEST WITH A THROWAWAY X ACCOUNT FIRST.
+# Review on the console → copy the draft tweet / download .md/.docx → post manually.
 ```
 
 ## The autonomy loop (what runs unattended)
 | Mission | Cron (UTC) | Publishes |
 |---------|-----------|-----------|
-| `morning-brief` | Mon–Fri 11:30 | X thread |
-| `opportunity-scan` | Mon–Fri 13/15/17/19:00 | X thread |
-| `weekly-credit-note` | Wed 14:00 | Newsletter (+ note stored) |
+| `morning-brief` | Mon–Fri 11:30 | Note + draft tweet (console) |
+| `opportunity-scan` | Mon–Fri 13/15/17/19:00 | Note + draft tweet (console) |
+| `weekly-credit-note` | Wed 14:00 | Note + recs + draft tweet (console) |
 
 Every artifact passes **compliance** (disclaimer + banned phrases) + the **fabrication guardrail** (numbers must trace to stored data) + the **CriticAgent** before it can be approved. Approval is human, one-tap, via Telegram.
 

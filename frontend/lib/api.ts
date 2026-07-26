@@ -72,6 +72,7 @@ export interface ResearchNote {
   market?: string | null;
   title: string;
   body: string;
+  draftTweet?: string | null;
   status: string;
   createdAt: string;
   recommendations?: Recommendation[];
@@ -107,6 +108,7 @@ export const api = {
   runEquity: (ticker: string) => req<{ note: ResearchNote; ideas: unknown[]; flagged: string[] }>("/api/research/equity", { method: "POST", body: JSON.stringify({ ticker }) }),
   notes: () => req<ResearchNote[]>("/api/research/notes"),
   recommendations: () => req<Recommendation[]>("/api/research/recommendations"),
+  exportUrl: (id: string, format: "md" | "docx") => `${BASE}/api/research/notes/${id}/export?format=${format}`,
   missions: () => req<Mission[]>("/api/missions"),
   runMission: (name: string) => req<{ queued: string }>(`/api/missions/${name}/run`, { method: "POST" }),
 
