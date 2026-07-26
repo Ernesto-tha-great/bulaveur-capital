@@ -16,8 +16,9 @@ const schema = z.object({
   MODEL_LOCAL_FAST: z.string().default("llama3.2:3b"),
   MODEL_EMBED: z.string().default("nomic-embed-text"),
   MODEL_OPEN: z.string().default("z-ai/glm-4.6"),
-  MODEL_FRONTIER: z.string().default("claude-sonnet-4-6"),
-  MODEL_FRONTIER_HARD: z.string().default("claude-opus-4-8"),
+  // Frontier tier via OpenRouter (powerful, multimodal — no Anthropic dependency).
+  MODEL_FRONTIER: z.string().default("google/gemini-2.5-flash"),
+  MODEL_FRONTIER_HARD: z.string().default("x-ai/grok-4.5"),
 
   // Data
   DATABASE_URL: z.string().url().optional(),
@@ -49,5 +50,6 @@ export type Env = typeof env;
 export const tierAvailable = {
   local: () => Boolean(env.OLLAMA_BASE_URL),
   open: () => Boolean(env.OPENROUTER_API_KEY),
-  frontier: () => Boolean(env.ANTHROPIC_API_KEY),
+  // Frontier models route through OpenRouter, so the OpenRouter key gates it.
+  frontier: () => Boolean(env.OPENROUTER_API_KEY),
 };
