@@ -22,6 +22,7 @@ const schema = z.object({
 
   // Data
   DATABASE_URL: z.string().url().optional(),
+  DIRECT_URL: z.string().url().optional(), // non-pooled connection for migrations
   REDIS_URL: z.string().default("redis://localhost:6379"),
 
   // Observability
