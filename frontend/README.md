@@ -8,18 +8,18 @@ capability of the backend API in one place:
 - **Treasury Advisory** — request reserves/allocation guidance, browse advisory notes.
 - **Fundraising** — scout funders, create opportunities, intake a funder's form, build a tailored application, and design a bespoke deck per opportunity.
 
-It talks to the Bulaveur API (the Hono backend in the parent repo) over HTTP — no
-shared code, fully standalone.
+It talks to the Bulaveur API through a same-origin Next.js Route Handler. The
+browser never receives the upstream address; in Railway, the server-side proxy
+uses the project's private network.
 
 ## Run
 ```bash
-cp .env.local.example .env.local      # set NEXT_PUBLIC_API_URL (default :8000)
+cp .env.local.example .env.local      # API_INTERNAL_URL defaults to localhost:8000
 pnpm install
 pnpm dev                              # http://localhost:8001
 ```
 The backend must be running (`pnpm serve` in the parent repo, or `pnpm dev` when
-the scheduler/worker is also needed) with CORS allowing this origin
-(`FRONTEND_ORIGIN=http://localhost:8001`). The generative actions (run desk, build
+the scheduler/worker is also needed). The generative actions (run desk, build
 application, design deck, advise, scout) need the backend's model keys + DB.
 
 ## Stack

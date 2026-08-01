@@ -1,14 +1,6 @@
-// Typed client for the Bulaveur Capital API (the Hono backend).
-// Railway variables are easy to paste as a bare hostname. Normalize that to a
-// valid HTTPS origin so the browser never treats it as a relative URL.
-export function normalizeApiBase(value: string): string {
-  const trimmed = value.trim().replace(/\/+$/, "");
-  if (!trimmed) return "http://localhost:8000";
-  if (trimmed.startsWith("/") || /^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
-}
-
-const BASE = normalizeApiBase(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000");
+// The browser always talks to the Next.js service on its current origin.
+// A server-only Route Handler forwards these requests to the private API.
+const BASE = "";
 
 class ApiRequestError extends Error {
   constructor(message: string) {

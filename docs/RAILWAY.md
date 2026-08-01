@@ -3,7 +3,7 @@
 This deployment uses two Railway services from the same repository:
 
 - `api` — Hono API on Railway, backed by Supabase; no Redis required.
-- `web` — Next.js console, built with the public API URL.
+- `web` — public Next.js console and same-origin proxy to the private API.
 
 The names `api` and `web` matter in the reference-variable examples below. If
 you choose different service names, update the references to match.
@@ -57,8 +57,8 @@ The config runs `pnpm db:deploy` before each release, starts the API with
 Redis. The console's mission-queue action will require a later Redis/worker
 service, but research, advisory, and fundraising endpoints run directly.
 
-Deploy the service, then open **Settings → Networking → Public Networking** and
-choose **Generate Domain**.
+Deploy the service. You may generate a temporary public domain to verify
+`/health`, but remove that domain after the web proxy is working.
 
 ## 2. Create the web service
 
@@ -74,37 +74,36 @@ Set:
 The config builds the Next.js app and starts it on Railway's injected `PORT`.
 Generate a public domain for this service too.
 
-## 3. Wire the public domains
+## 3. Connect the private API
 
-The browser cannot call Railway's private network, so the console must use the
-API's public HTTPS domain. Add this variable to the `web` service:
-
-```dotenv
-NEXT_PUBLIC_API_URL=https://${{api.RAILWAY_PUBLIC_DOMAIN}}
-```
-
-`NEXT_PUBLIC_API_URL` is embedded during `pnpm build`, so changing it must trigger
-a new web deployment.
-
-Lock API CORS to the web domain by adding this variable to the `api` service:
+The browser calls `/api/*` on the public web domain. A Next.js Route Handler then
+forwards the request over Railway's private network. Add this server-only
+variable to the `web` service:
 
 ```dotenv
-FRONTEND_ORIGIN=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
+API_INTERNAL_URL=http://api.railway.internal:8080
 ```
 
-Review and deploy the staged variable changes for both services.
+Do not set `NEXT_PUBLIC_API_URL`; it is not needed and anything with that prefix
+is embedded in browser JavaScript. Deploy the web service after changing its
+variables.
+
+Once the web console successfully loads live data, open the `api` service's
+**Settings → Networking → Public Networking** and remove its public domain. The
+API remains reachable to the web service at `api.railway.internal`, but it is no
+longer reachable from the public internet.
 
 ## 4. Verify
 
-Check the API first:
+Before removing the temporary API domain, check:
 
 ```text
 https://<api-domain>/health
 ```
 
 It should return JSON with `"ok": true`. Then open the web domain and confirm the
-dashboard loads API data. If the page loads but every request fails, inspect the
-web build logs and confirm `NEXT_PUBLIC_API_URL` was present during the build.
+dashboard loads API data through its same-origin `/api/overview` request. In the
+browser's network panel, requests should use the web domain, not an API domain.
 
 ## Optional services
 
