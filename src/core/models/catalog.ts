@@ -26,6 +26,8 @@ export interface ModelSpec {
   costOutPer1M: number;
   contextWindow: number;
   capabilities: Capability[];
+  /** Reliably supports structured output (generateObject)? GLM via OpenRouter does not. */
+  structuredOutput: boolean;
   /** Lower = preferred when several models satisfy a request. */
   preference: number;
 }
@@ -42,6 +44,7 @@ export const CATALOG = {
     costOutPer1M: 0,
     contextWindow: 32_768,
     capabilities: ["extraction", "draft", "reasoning"],
+    structuredOutput: true,
     preference: 0,
   },
   localFast: {
@@ -52,6 +55,7 @@ export const CATALOG = {
     costOutPer1M: 0,
     contextWindow: 8_192,
     capabilities: ["extraction", "draft"],
+    structuredOutput: false,
     preference: 0,
   },
   embed: {
@@ -62,6 +66,7 @@ export const CATALOG = {
     costOutPer1M: 0,
     contextWindow: 8_192,
     capabilities: ["embed"],
+    structuredOutput: false,
     preference: 0,
   },
 
@@ -74,6 +79,7 @@ export const CATALOG = {
     costOutPer1M: 1.75,
     contextWindow: 200_000,
     capabilities: ["reasoning", "extraction", "draft"],
+    structuredOutput: false, // GLM-4.6 hangs on generateObject via OpenRouter — text only
     preference: 1,
   },
   openLong: {
@@ -84,6 +90,7 @@ export const CATALOG = {
     costOutPer1M: 2.0,
     contextWindow: 256_000,
     capabilities: ["reasoning", "extraction", "draft"],
+    structuredOutput: false,
     preference: 2,
   },
 
@@ -96,6 +103,7 @@ export const CATALOG = {
     costOutPer1M: 2.5,
     contextWindow: 1_000_000,
     capabilities: ["reasoning", "extraction", "draft", "judge", "vision"],
+    structuredOutput: true,
     preference: 3,
   },
   frontierHard: {
@@ -106,6 +114,7 @@ export const CATALOG = {
     costOutPer1M: 6.0,
     contextWindow: 500_000,
     capabilities: ["reasoning", "draft", "judge", "vision"],
+    structuredOutput: true,
     preference: 4,
   },
 } satisfies Record<string, ModelSpec>;
