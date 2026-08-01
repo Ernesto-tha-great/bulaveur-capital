@@ -8,6 +8,7 @@
       "/prisma/**",
       "/package.json",
       "/pnpm-lock.yaml",
+      "/pnpm-workspace.yaml",
       "/Dockerfile",
       "/.dockerignore",
       "/railway.api.json"

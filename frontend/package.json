@@ -2,6 +2,7 @@
   "name": "bulaveur-console",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.18.0",
   "description": "Bulaveur Capital console — research, advisory, and fundraising for Piron Finance.",
   "scripts": {
     "dev": "next dev -p 8001",
