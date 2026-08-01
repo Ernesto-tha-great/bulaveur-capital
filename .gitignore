@@ -1,4 +1,5 @@
 node_modules/
+.pnpm-store/
 dist/
 
 # Claude Code local tooling — keep out of the repo (sole-contributor).

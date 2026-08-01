@@ -1,15 +1,45 @@
-// Typed client for the Bulaveur Capital API (the Hono backend).
-const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// The browser always talks to the Next.js service on its current origin.
+// A server-only Route Handler forwards these requests to the private API.
+const BASE = "";
+
+class ApiRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+}
+
+function messageForStatus(status: number): string {
+  if (status === 401 || status === 403) return "You do not have permission to complete this request.";
+  if (status === 404) return "The requested record could not be found.";
+  if (status === 429) return "The service is busy. Please wait a moment and try again.";
+  if (status >= 500) return "The data service is temporarily unavailable. Please try again shortly.";
+  return "The data service could not complete the request. Check the information and try again.";
+}
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { "content-type": "application/json", ...(init?.headers || {}) },
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: { "content-type": "application/json", ...(init?.headers || {}) },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiRequestError("Unable to reach live data. Please try again shortly.");
+  }
+
   const text = await res.text();
-  const body = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new Error(body?.error || `${res.status} ${res.statusText}`);
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new ApiRequestError("The data service returned an unexpected response. Please try again shortly.");
+    }
+  }
+
+  if (!res.ok) throw new ApiRequestError(messageForStatus(res.status));
   return body as T;
 }
 
