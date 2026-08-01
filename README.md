@@ -201,10 +201,11 @@ Compliance is non-negotiable and runs on every artifact before you see it:
 
 ## Deploy
 
-Runs on a small VPS (Hetzner CX22 ~€4/mo) or any Postgres host: point
-`DATABASE_URL` at Supabase (or bring up Postgres + Redis via Docker Compose), run
-`pnpm serve` (API) behind Caddy for TLS, and deploy the `frontend/` console
-anywhere (Vercel/Netlify/VPS). Full runbook — deploy, backups, cost control — in
+Runs on Railway as separate API and web services, or on a small VPS. Railway's
+two-service setup, variables, migrations, healthchecks, and domain wiring are in
+[docs/RAILWAY.md](docs/RAILWAY.md). For a VPS, point `DATABASE_URL` at Supabase
+(or bring up Postgres + Redis via Docker Compose), run `pnpm serve` behind Caddy,
+and deploy the `frontend/` console separately. The VPS operations runbook is in
 [docs/OPS.md](docs/OPS.md).
 
 ## Status

@@ -38,5 +38,5 @@ checked as built; the ▶ note says what's needed to exercise each live.
 
 ## Deploy runbook (VPS)
 1. Ubuntu VPS, Docker + Caddy. 2. `git clone`; `.env` (model keys, `FRED_API_KEY`, `X_ACCESS_TOKEN`, `DATABASE_URL`, `REDIS_URL`).
-3. `docker compose up -d`; `pnpm db:deploy`. 4. `docker build -t bulaveur-capital . && docker run -d --env-file .env -p 8080:8080 bulaveur-capital`.
+3. `docker compose up -d`; `pnpm db:deploy`. 4. `docker build -t bulaveur-capital . && docker run -d --env-file .env -p 8000:8000 bulaveur-capital`.
 5. Edit `Caddyfile` domain; `caddy run`; point DNS. 6. Verify `/health`; confirm missions scheduled; review artifacts on the console and post manually.

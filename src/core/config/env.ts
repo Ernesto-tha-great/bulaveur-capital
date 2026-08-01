@@ -10,7 +10,9 @@ const schema = z.object({
   // Models
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
-  OLLAMA_BASE_URL: z.string().url().default("http://localhost:11434/v1"),
+  // Optional in hosted environments. Configure it only when an Ollama endpoint
+  // is actually reachable; otherwise the router skips the local tier.
+  OLLAMA_BASE_URL: z.string().url().optional(),
 
   MODEL_LOCAL: z.string().default("qwen2.5:7b"),
   MODEL_LOCAL_FAST: z.string().default("llama3.2:3b"),
