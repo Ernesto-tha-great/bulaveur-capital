@@ -1,16 +1,15 @@
 # Bulaveur Capital
 
-[![CI](https://github.com/Ernesto-tha-great/bulaveur-capital/actions/workflows/ci.yml/badge.svg)](https://github.com/Ernesto-tha-great/bulaveur-capital/actions/workflows/ci.yml)
+**An AI hedge fund for [Piron Finance](https://piron.finance).** Bulaveur runs the
+research desks (**global fixed income + equities**), gives **treasury advice**, and
+runs a **fundraising desk** that helps Piron raise capital — all surfaced in one
+**console**.
 
-**An autonomous fixed-income (and equity) research firm.** It wakes on a schedule,
-ingests rates / credit / macro / equity data, runs a team of specialist research
-agents, and delivers analyst-grade briefs, trade ideas, and a weekly credit note
-**to a console** — each as an article, a copy-paste **draft tweet**, and **`.md` /
-`.docx` exports** for manual newsletter posting. Every artifact is gated by a
-compliance + fabrication check.
-
-Think of it as a small research desk that runs itself: data in, research done,
-compliance cleared, artifacts on your console to review, copy, and post yourself.
+The research side wakes on a schedule, ingests rates / credit / macro / equity data,
+runs a team of specialist agents, and delivers analyst-grade briefs and trade ideas
+— each as an article, a copy-paste **draft tweet**, and **`.md` / `.docx` exports**
+for manual newsletter posting. Nothing auto-publishes: every artifact is gated by a
+compliance + fabrication check and lands on the console for you to review and post.
 The whole loop is traced for cost and quality.
 
 ```
@@ -35,9 +34,8 @@ A production agentic system built the way a senior AI engineer would, not a demo
   fabrication guard** hard-fails any number in a draft that can't be traced back
   to the underlying data.
 - **Cost-routed models** — a 3-tier router sends each task to the cheapest model
-  that can do it well (all via OpenRouter): local (Ollama) for extraction/first
-  drafts → open (GLM-4.6) for reasoning → frontier (Gemini/Grok) for final notes,
-  vision, and judging.
+  that can do it well: local Ollama for extraction/first drafts → OpenRouter GLM
+  for reasoning → OpenRouter Gemini/Grok for final notes, vision, and judging.
 - **Human-in-the-loop by design** — it runs unattended on a cron schedule, but
   nothing auto-publishes: every artifact clears a compliance + fabrication check
   and lands on the console for you to review, copy, and post yourself.
@@ -57,8 +55,8 @@ A production agentic system built the way a senior AI engineer would, not a demo
 │ Grounding     RAG over FRED data + SEC filings (pgvector,   │
 │               hybrid search + rerank) + fabrication guard   │
 ├────────────────────────────────────────────────────────────┤
-│ Models        3-tier router, all via OpenRouter: local →    │
-│               open (GLM) → frontier (Gemini/Grok); capped    │
+│ Models        3-tier router: local Ollama → OpenRouter GLM  │
+│               → OpenRouter Gemini/Grok; budget-capped       │
 ├────────────────────────────────────────────────────────────┤
 │ Safety        complianceCheck + fabrication guard on every  │
 │               artifact (no auto-publish)                    │
@@ -96,40 +94,58 @@ so the desk output can be ranked into what's worth publishing.
   central bank's own curve where a free API exists (Brazil BCB, Mexico Banxico).
 - Run one on demand: `pnpm desk BR` → a grounded, ranked market note.
 
+## The console
+
+A standalone **Next.js** app (`frontend/`) surfaces every capability against the API:
+
+- **Research** — run an EM fixed-income desk or the global equity desk; browse notes
+  with ranked recommendations, the **draft tweet (Copy)**, and **`.md`/`.docx`
+  downloads**.
+- **Treasury advisory** — reserves / allocation guidance for Piron, grounded in the
+  same market data the desks produce.
+- **Fundraising** — Bulaveur is Piron's capital arm: **auto-scout funders**, capture
+  a funder's form (link + screenshots → vision), **build a tailored application**,
+  and **design a bespoke pitch deck** per opportunity — jargon-checked and grounded
+  in the Piron knowledgebase.
+
 ## Tech stack
 
-TypeScript (ESM) · Node 22 · **tsx** (run TS directly, no build step) ·
-Vercel **AI SDK v6** · **Prisma 6** + Postgres/**pgvector** · **BullMQ** + Redis ·
-**Hono** · **Langfuse** · Docker Compose + Caddy for deploy.
+TypeScript (ESM) · Node 22 · **tsx** (run TS directly, no build step) · Vercel
+**AI SDK v6** (cloud models via **OpenRouter**) · **Prisma 6** + Postgres/**pgvector**
+(Supabase-ready) · **BullMQ** + Redis · **Hono** · **Next.js 15** console ·
+**Langfuse** · Docker + Caddy for deploy.
 
 ---
 
 ## Quick start (local)
 
-**Prerequisites:** Node 22 + `corepack enable`, Docker (Postgres + Redis), and at
-least one model tier configured — either [Ollama](https://ollama.com) running
-locally (free) or an OpenRouter / Anthropic key.
+**Prerequisites:** Node 22 + `corepack enable`, an **OpenRouter** key (powers both
+cloud model tiers), a free **FRED** key + `SEC_USER_AGENT`, and a **Postgres** — a
+managed one (Supabase) or local via Docker. Redis is only needed for the
+*scheduled missions*; local Ollama is optional.
 
 ```bash
 git clone https://github.com/Ernesto-tha-great/bulaveur-capital.git
-cd bulaveur-capital
-cp .env.example .env          # fill in model keys + FRED_API_KEY
+cd bulaveur-capital && pnpm install
+cp .env.example .env          # set OpenRouter/FRED/SEC and Postgres credentials
 
-pnpm install
-docker compose up -d          # postgres + pgvector, redis
-pnpm db:migrate               # create the schema
-pnpm verify                   # health-check the model tiers
+# Database — a managed Postgres (Supabase: set DATABASE_URL + DIRECT_URL, enable the
+# `vector` extension) …
+pnpm db:deploy                # apply migrations
+# … or local via Docker:  docker compose up -d && pnpm db:migrate
 
-# run the full loop by hand
-pnpm sync:data                # pull FRED market data (needs FRED_API_KEY)
-pnpm seed:watchlist           # seed issuers for the weekly note
-pnpm ingest                   # pull SEC filings into RAG (needs SEC_USER_AGENT)
-pnpm mission morning-brief    # draft → guards → stores a note + draft tweet
-pnpm equity AAPL              # global equity desk on one name
+pnpm verify                   # pings the model tiers (T1 GLM + T2 Gemini/Grok)
+pnpm sync:data                # pull FRED market data
 
-pnpm dev                      # API + scheduler + worker
-# then in ./frontend: pnpm dev — review articles, copy the tweet, download .md/.docx
+pnpm serve                    # API on :8000 (no Redis) — the console's backend
+#   (or `pnpm dev` for API + scheduler + worker; that one needs Redis)
+cp frontend/.env.local.example frontend/.env.local
+cd frontend && pnpm install && pnpm dev   # console on :8001
 ```
+
+Try it: in the console, run the equity desk on `AAPL`, run an EM desk (`BR`), ask
+for allocation advice, or scout funders and build a fundraising application. Or via
+CLI: `pnpm equity AAPL` · `pnpm desk BR` · `pnpm advise allocation "…"` · `pnpm discover`.
 
 ### The accounts you need
 
@@ -168,32 +184,43 @@ Compliance is non-negotiable and runs on every artifact before you see it:
 
 | Command | What it does |
 |---------|--------------|
-| `pnpm dev` | API + scheduler + mission worker (watch mode) |
-| `pnpm start` | Same, production mode (single process) |
+| `pnpm serve` | **API only on `:8000`** (no scheduler/Redis) — the console's backend |
+| `pnpm dev` | API + scheduler + mission worker (needs Redis) |
 | `pnpm worker` | Scheduler + mission worker only (split-deploy) |
 | `pnpm verify` | Health-check the model tiers |
 | `pnpm sync:data` | Pull FRED market data → `MarketObservation` |
-| `pnpm seed:watchlist` | Seed the issuer watchlist |
-| `pnpm ingest [ticker]` | Ingest SEC filings into RAG |
-| `pnpm mission <name>` | Run one mission on demand |
-| `pnpm desk <market>` | Run one EM market desk (e.g. `BR`, `MX`) → ranked note |
-| `pnpm test` / `pnpm eval` | Fabrication guard (offline) + LLM-as-judge eval |
-| `pnpm typecheck` | `tsc --noEmit` — the CI gate |
+| `pnpm desk <market>` | Run one EM fixed-income desk (`BR`, `MX`, …) → ranked note |
+| `pnpm equity <ticker>` | Global equity desk on one name (SEC fundamentals) |
+| `pnpm advise <topic> "<situation>"` | Treasury reserves/allocation advisory |
+| `pnpm discover [focus]` | Scout funding opportunities for Piron |
+| `pnpm fundraise <archetype> "<funder>"` | Draft tailored, jargon-free fundraising copy |
+| `pnpm ingest [ticker]` / `ingest:piron` | Ingest SEC filings / the Piron KB into RAG |
+| `pnpm mission <name>` | Run one scheduled mission on demand |
+| `pnpm test` / `pnpm typecheck` | Guardrail + eval tests / `tsc --noEmit` (CI gate) |
 | `pnpm db:migrate` / `db:deploy` | Prisma migrate (dev / prod) |
 
 ## Deploy
 
-Runs always-on from a single container on a small VPS (Hetzner CX22 ~€4/mo):
-Docker Compose brings up the app + Postgres + Redis, Caddy terminates TLS and
-serves the approval/webhook URLs. Full runbook — deploy, backups, alerts, cost
-control — in [docs/OPS.md](docs/OPS.md).
+Runs on a small VPS (Hetzner CX22 ~€4/mo) or any Postgres host: point
+`DATABASE_URL` at Supabase (or bring up Postgres + Redis via Docker Compose), run
+`pnpm serve` (API) behind Caddy for TLS, and deploy the `frontend/` console
+anywhere (Vercel/Netlify/VPS). Full runbook — deploy, backups, cost control — in
+[docs/OPS.md](docs/OPS.md).
 
 ## Status
 
-**Feature-complete (Phases 0–4)** and typechecking, with the fabrication
-guardrail unit-tested offline. Wiring it to a live account is operational: add
-the keys above, point it at a Postgres, and deploy. Roadmap and phase detail:
-[docs/ROADMAP.md](docs/ROADMAP.md).
+Live-capable and typechecking, with guardrails unit-tested. What's built:
+
+- **Research** — EM fixed-income desks (LatAm · EM Europe · MENA · Africa · EM Asia)
+  + a **global equity desk**; scheduled missions; article + draft tweet + `.md`/`.docx`.
+- **Treasury advisory** — reserves / allocation, grounded in the desks' market data.
+- **Fundraising desk** — Piron knowledgebase, opportunity discovery, form intake
+  (vision + PDF), multi-team application builder, deck designer.
+- **Console** — a Next.js app over the full API. **Models route entirely through
+  OpenRouter** (T1 GLM → frontier Gemini/Grok; no Anthropic). Runs on **Supabase**
+  or local Postgres.
+
+Roadmap and phase detail: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 

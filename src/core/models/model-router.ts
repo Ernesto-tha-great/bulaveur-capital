@@ -103,6 +103,9 @@ export class BudgetLedger {
 
 import { getModel } from "./providers";
 
+/** Per-attempt ceiling so a hung provider aborts and escalates instead of blocking. */
+const ATTEMPT_TIMEOUT_MS = 120_000;
+
 export interface RoutedTextOptions {
   task: TaskDescriptor;
   system?: string;
@@ -133,6 +136,7 @@ export async function routedGenerateText(opts: RoutedTextOptions) {
         tools: opts.tools,
         temperature: opts.temperature,
         maxOutputTokens: opts.maxOutputTokens,
+        abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
         // AI SDK's prompt is a union of {prompt} | {messages}; supply exactly one.
         ...(opts.messages ? { messages: opts.messages } : { prompt: opts.prompt ?? "" }),
       });
@@ -166,8 +170,10 @@ export interface RoutedObjectOptions<T> {
  */
 export async function routedGenerateObject<T>(opts: RoutedObjectOptions<T>): Promise<{ object: T; resolvedModel: ModelSpec }> {
   const decision = route(opts.task);
-  const chain = usableChain([decision.primary, ...decision.fallbacks]);
-  if (chain.length === 0) throw new Error("No usable model tier for task (check API keys).");
+  // Structured output (generateObject) only works on structured-capable models —
+  // GLM/Kimi hang on it via OpenRouter — so filter the chain to those.
+  const chain = usableChain([decision.primary, ...decision.fallbacks]).filter((s) => s.structuredOutput);
+  if (chain.length === 0) throw new Error("No usable structured-output model (check OPENROUTER_API_KEY).");
 
   let lastErr: unknown;
   for (const spec of chain) {
@@ -178,6 +184,7 @@ export async function routedGenerateObject<T>(opts: RoutedObjectOptions<T>): Pro
         system: opts.system,
         prompt: opts.prompt,
         temperature: opts.temperature,
+        abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
       });
       opts.ledger?.record(spec, result.usage.inputTokens ?? 0, result.usage.outputTokens ?? 0);
       logger.debug({ model: spec.id, tier: spec.tier, label: opts.task.label }, "routed.object");

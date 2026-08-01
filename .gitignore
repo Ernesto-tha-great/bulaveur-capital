@@ -1,6 +1,9 @@
 node_modules/
 dist/
 
+# Claude Code local tooling — keep out of the repo (sole-contributor).
+.claude/
+
 # Private working notes — see README.md for the public doc.
 CONTEXT.md
 # Private operational checklist (keys, DB URLs, what to provide to run live).
@@ -9,6 +12,7 @@ ASKS.md
 .env
 .env.*
 !.env.example
+!frontend/.env.local.example
 *.log
 .DS_Store
 coverage/
