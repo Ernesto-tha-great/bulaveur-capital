@@ -21,7 +21,9 @@ const openrouter = createOpenRouter({ apiKey: env.OPENROUTER_API_KEY ?? "" });
 // T0 — Ollama via its OpenAI-compatible endpoint (rock-solid, version-stable)
 const ollama = createOpenAICompatible({
   name: "ollama",
-  baseURL: env.OLLAMA_BASE_URL,
+  // The client still needs a valid URL at construction time. The router will not
+  // select local models unless OLLAMA_BASE_URL is explicitly configured.
+  baseURL: env.OLLAMA_BASE_URL ?? "http://localhost:11434/v1",
 });
 
 /** Build a chat/completion model for a catalog spec. */
@@ -40,5 +42,8 @@ export function getModel(spec: ModelSpec): LanguageModel {
 
 /** The local embedding model (free, private). */
 export function getEmbeddingModel(): EmbeddingModel {
+  if (!env.OLLAMA_BASE_URL) {
+    throw new Error("OLLAMA_BASE_URL is required for local embeddings.");
+  }
   return ollama.textEmbeddingModel(CATALOG.embed.id);
 }

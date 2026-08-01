@@ -41,7 +41,7 @@ services:
       redis:
         condition: service_started
     ports:
-      - "8080:8080"
+      - "8000:8000"
 
 volumes:
   pgdata:

@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+.agents
+.codex
+node_modules
+frontend
+dist
+coverage
+.env
+.env.*
+*.log
+CONTEXT.md
+ASKS.md
+pgdata
+redisdata

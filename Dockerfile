@@ -15,7 +15,7 @@ COPY . .
 RUN pnpm exec prisma generate
 
 ENV NODE_ENV=production
-EXPOSE 8080
+EXPOSE 8000
 
 # Single process runs API + scheduler + mission worker (see src/index.ts).
 # For higher load, split into `web` (pnpm start) and `worker` (pnpm worker) services.
