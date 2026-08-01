@@ -12,6 +12,7 @@ ASKS.md
 .env
 .env.*
 !.env.example
+!frontend/.env.local.example
 *.log
 .DS_Store
 coverage/

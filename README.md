@@ -1,7 +1,5 @@
 # Bulaveur Capital
 
-[![CI](https://github.com/Ernesto-tha-great/bulaveur-capital/actions/workflows/ci.yml/badge.svg)](https://github.com/Ernesto-tha-great/bulaveur-capital/actions/workflows/ci.yml)
-
 **An AI hedge fund for [Piron Finance](https://piron.finance).** Bulaveur runs the
 research desks (**global fixed income + equities**), gives **treasury advice**, and
 runs a **fundraising desk** that helps Piron raise capital — all surfaced in one
@@ -36,9 +34,8 @@ A production agentic system built the way a senior AI engineer would, not a demo
   fabrication guard** hard-fails any number in a draft that can't be traced back
   to the underlying data.
 - **Cost-routed models** — a 3-tier router sends each task to the cheapest model
-  that can do it well (all via OpenRouter): local (Ollama) for extraction/first
-  drafts → open (GLM-4.6) for reasoning → frontier (Gemini/Grok) for final notes,
-  vision, and judging.
+  that can do it well: local Ollama for extraction/first drafts → OpenRouter GLM
+  for reasoning → OpenRouter Gemini/Grok for final notes, vision, and judging.
 - **Human-in-the-loop by design** — it runs unattended on a cron schedule, but
   nothing auto-publishes: every artifact clears a compliance + fabrication check
   and lands on the console for you to review, copy, and post yourself.
@@ -58,8 +55,8 @@ A production agentic system built the way a senior AI engineer would, not a demo
 │ Grounding     RAG over FRED data + SEC filings (pgvector,   │
 │               hybrid search + rerank) + fabrication guard   │
 ├────────────────────────────────────────────────────────────┤
-│ Models        3-tier router, all via OpenRouter: local →    │
-│               open (GLM) → frontier (Gemini/Grok); capped    │
+│ Models        3-tier router: local Ollama → OpenRouter GLM  │
+│               → OpenRouter Gemini/Grok; budget-capped       │
 ├────────────────────────────────────────────────────────────┤
 │ Safety        complianceCheck + fabrication guard on every  │
 │               artifact (no auto-publish)                    │
@@ -114,7 +111,7 @@ A standalone **Next.js** app (`frontend/`) surfaces every capability against the
 ## Tech stack
 
 TypeScript (ESM) · Node 22 · **tsx** (run TS directly, no build step) · Vercel
-**AI SDK v6** (all models via **OpenRouter**) · **Prisma 6** + Postgres/**pgvector**
+**AI SDK v6** (cloud models via **OpenRouter**) · **Prisma 6** + Postgres/**pgvector**
 (Supabase-ready) · **BullMQ** + Redis · **Hono** · **Next.js 15** console ·
 **Langfuse** · Docker + Caddy for deploy.
 
@@ -122,14 +119,15 @@ TypeScript (ESM) · Node 22 · **tsx** (run TS directly, no build step) · Verce
 
 ## Quick start (local)
 
-**Prerequisites:** Node 22 + `corepack enable`, an **OpenRouter** key (powers every
-model tier), a free **FRED** key + `SEC_USER_AGENT`, and a **Postgres** — a managed
-one (Supabase) or local via Docker. Redis is only needed for the *scheduled missions*.
+**Prerequisites:** Node 22 + `corepack enable`, an **OpenRouter** key (powers both
+cloud model tiers), a free **FRED** key + `SEC_USER_AGENT`, and a **Postgres** — a
+managed one (Supabase) or local via Docker. Redis is only needed for the
+*scheduled missions*; local Ollama is optional.
 
 ```bash
 git clone https://github.com/Ernesto-tha-great/bulaveur-capital.git
 cd bulaveur-capital && pnpm install
-cp .env.example .env          # OPENROUTER_API_KEY, FRED_API_KEY, SEC_USER_AGENT, DATABASE_URL
+cp .env.example .env          # set OpenRouter/FRED/SEC and Postgres credentials
 
 # Database — a managed Postgres (Supabase: set DATABASE_URL + DIRECT_URL, enable the
 # `vector` extension) …
@@ -139,9 +137,10 @@ pnpm db:deploy                # apply migrations
 pnpm verify                   # pings the model tiers (T1 GLM + T2 Gemini/Grok)
 pnpm sync:data                # pull FRED market data
 
-pnpm serve                    # API on :8080 (no Redis) — the console's backend
+pnpm serve                    # API on :8000 (no Redis) — the console's backend
 #   (or `pnpm dev` for API + scheduler + worker; that one needs Redis)
-cd frontend && pnpm install && pnpm dev   # console on :3000 (set NEXT_PUBLIC_API_URL)
+cp frontend/.env.local.example frontend/.env.local
+cd frontend && pnpm install && pnpm dev   # console on :8001
 ```
 
 Try it: in the console, run the equity desk on `AAPL`, run an EM desk (`BR`), ask
@@ -185,7 +184,7 @@ Compliance is non-negotiable and runs on every artifact before you see it:
 
 | Command | What it does |
 |---------|--------------|
-| `pnpm serve` | **API only on `:8080`** (no scheduler/Redis) — the console's backend |
+| `pnpm serve` | **API only on `:8000`** (no scheduler/Redis) — the console's backend |
 | `pnpm dev` | API + scheduler + mission worker (needs Redis) |
 | `pnpm worker` | Scheduler + mission worker only (split-deploy) |
 | `pnpm verify` | Health-check the model tiers |

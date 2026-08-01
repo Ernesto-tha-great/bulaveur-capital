@@ -13,13 +13,14 @@ shared code, fully standalone.
 
 ## Run
 ```bash
-cp .env.local.example .env.local      # set NEXT_PUBLIC_API_URL (default :8080)
+cp .env.local.example .env.local      # set NEXT_PUBLIC_API_URL (default :8000)
 pnpm install
-pnpm dev                              # http://localhost:3000
+pnpm dev                              # http://localhost:8001
 ```
-The backend must be running (`pnpm dev` in the parent repo) with CORS allowing this
-origin (`FRONTEND_ORIGIN=http://localhost:3000`). The generative actions (run desk,
-build application, design deck, advise, scout) need the backend's model keys + DB.
+The backend must be running (`pnpm serve` in the parent repo, or `pnpm dev` when
+the scheduler/worker is also needed) with CORS allowing this origin
+(`FRONTEND_ORIGIN=http://localhost:8001`). The generative actions (run desk, build
+application, design deck, advise, scout) need the backend's model keys + DB.
 
 ## Stack
 Next.js 15 (App Router) · React 19 · TypeScript · plain CSS (no build-time CSS deps).
