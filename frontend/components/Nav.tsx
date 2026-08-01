@@ -3,44 +3,33 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { group: "Overview", items: [{ href: "/", label: "Dashboard" }] },
-  {
-    group: "Research",
-    items: [
-      { href: "/research", label: "Research" },
-      { href: "/advisory", label: "Treasury Advisory" },
-    ],
-  },
-  {
-    group: "Capital",
-    items: [
-      { href: "/fundraising", label: "Fundraising" },
-    ],
-  },
+  { href: "/", label: "Overview" },
+  { href: "/research", label: "Research" },
+  { href: "/advisory", label: "Treasury advisory" },
+  { href: "/fundraising", label: "Fundraising" },
 ];
 
 export function Nav() {
   const path = usePathname();
   return (
-    <aside className="sidebar">
-      <div className="brand">
-        Bulaveur<span>.</span>
+    <header className="site-header">
+      <div className="masthead">
+        <Link href="/" className="brand" aria-label="Bulaveur Capital overview">
+          Bulaveur<span>.</span>
+        </Link>
+        <span className="brand-note">capital operating console</span>
+        <span className="environment"><i aria-hidden="true" /> Internal</span>
       </div>
-      <nav className="nav">
-        {LINKS.map((section) => (
-          <div key={section.group}>
-            <div className="group">{section.group}</div>
-            {section.items.map((l) => {
-              const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
-              return (
-                <Link key={l.href} href={l.href} className={active ? "active" : ""}>
-                  {l.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+      <nav className="nav" aria-label="Primary navigation">
+        {LINKS.map((link) => {
+          const active = link.href === "/" ? path === "/" : path.startsWith(link.href);
+          return (
+            <Link key={link.href} href={link.href} className={active ? "active" : ""}>
+              {link.label}
+            </Link>
+          );
+        })}
       </nav>
-    </aside>
+    </header>
   );
 }

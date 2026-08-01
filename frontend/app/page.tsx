@@ -3,51 +3,78 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { useApi } from "@/components/hooks";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-
 export default function Dashboard() {
-  const { data, loading, error } = useApi(() => api.overview());
-  const cards = [
-    { label: "Fixed-Income Research", desc: "Per-market EM desks — LatAm, Africa, MENA, Asia, EM Europe.", href: "/research", key: "notes" },
-    { label: "Treasury Advisory", desc: "Reserves & allocation guidance for Piron.", href: "/advisory", key: "advisory" },
-    { label: "Fundraising", desc: "Scout funders, tailor applications, design decks.", href: "/fundraising", key: "opportunities" },
+  const { data, loading, error, reload } = useApi(() => api.overview());
+  const desks = [
+    { label: "Fixed-income research", desc: "Market desks across LatAm, Africa, MENA, Asia, and EM Europe.", href: "/research", key: "notes", index: "01" },
+    { label: "Treasury advisory", desc: "Reserve strategy and allocation guidance for Piron Finance.", href: "/advisory", key: "advisory", index: "02" },
+    { label: "Fundraising", desc: "Funder discovery, tailored applications, and investor materials.", href: "/fundraising", key: "opportunities", index: "03" },
   ];
+
   return (
-    <div>
+    <div className="page-stack">
       <div className="page-head">
-        <h1>Bulaveur Capital</h1>
-        <p>The AI hedge fund for Piron Finance — fixed-income research, treasury advisory, and fundraising, in one console.</p>
+        <span className="eyebrow">Operating overview</span>
+        <h1>Capital intelligence, in one place.</h1>
+        <p>Research, treasury decisions, and fundraising execution for Piron Finance.</p>
       </div>
+
       {error && (
-        <p className="err">
-          API unreachable ({error}). Start the backend, then set <span className="mono">NEXT_PUBLIC_API_URL</span> (currently {API_URL}).
-        </p>
+        <div className="notice notice-error" role="alert">
+          <div>
+            <strong>Live data is temporarily unavailable</strong>
+            <span>Figures could not be refreshed. Your saved work is unaffected.</span>
+          </div>
+          <button className="btn ghost small" onClick={reload}>Retry</button>
+        </div>
       )}
-      <div className="grid cols-4">
-        <Stat label="Markets" value={data?.markets} />
-        <Stat label="Research notes" value={data?.counts?.notes} />
-        <Stat label="Recommendations" value={data?.counts?.recommendations} />
-        <Stat label="Opportunities" value={data?.counts?.opportunities} />
-      </div>
-      <div className="divider" />
-      <div className="grid cols-3">
-        {cards.map((c) => (
-          <Link key={c.href} href={c.href} className="card" style={{ display: "block" }}>
-            <h3>{c.label}</h3>
-            <p className="muted">{c.desc}</p>
-            <span className="badge blue">{loading ? "…" : data?.counts?.[c.key] ?? 0} items</span>
-          </Link>
-        ))}
-      </div>
+
+      <section className="section" aria-labelledby="activity-title">
+        <div className="section-head">
+          <div>
+            <h2 id="activity-title">Firm activity</h2>
+            <p>Current coverage and work product across the platform.</p>
+          </div>
+          <span className="as-of">Live</span>
+        </div>
+        <div className="metric-grid">
+          <Stat label="Markets" value={loading ? "…" : data?.markets} />
+          <Stat label="Research notes" value={loading ? "…" : data?.counts?.notes} />
+          <Stat label="Recommendations" value={loading ? "…" : data?.counts?.recommendations} />
+          <Stat label="Opportunities" value={loading ? "…" : data?.counts?.opportunities} />
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="desks-title">
+        <div className="section-head">
+          <div>
+            <h2 id="desks-title">Operating desks</h2>
+            <p>Move from market signal to an actionable internal output.</p>
+          </div>
+        </div>
+        <div className="service-list">
+          {desks.map((desk) => (
+            <Link key={desk.href} href={desk.href} className="service-row">
+              <span className="service-index">{desk.index}</span>
+              <span className="service-copy">
+                <strong>{desk.label}</strong>
+                <span>{desk.desc}</span>
+              </span>
+              <span className="service-count">{loading ? "…" : data?.counts?.[desk.key] ?? 0}</span>
+              <span className="service-arrow" aria-hidden="true">→</span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value?: number }) {
+function Stat({ label, value }: { label: string; value?: number | string }) {
   return (
-    <div className="card">
-      <div className="stat">{value ?? "—"}</div>
-      <div className="stat-label">{label}</div>
+    <div className="metric">
+      <span className="metric-value">{value ?? "—"}</span>
+      <span className="metric-label">{label}</span>
     </div>
   );
 }
