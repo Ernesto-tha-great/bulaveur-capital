@@ -2,6 +2,7 @@ import { BudgetLedger } from "../core/models/model-router";
 import { prisma } from "../core/db";
 import { logger } from "../core/logger";
 import { buildApplication } from "../fundraising/application-builder";
+import { researchFunder } from "../fundraising/funder-research";
 import { ARCHETYPE_ANGLE, type FunderArchetype } from "../fundraising/storyteller";
 import type { FormField } from "../fundraising/intake";
 
@@ -34,8 +35,9 @@ async function main() {
   }
 
   const ledger = new BudgetLedger();
+  const funderContext = await researchFunder(opp.funder, ledger);
   const built = await buildApplication(
-    { funder: opp.funder, archetype, fields, priorities: opp.priorities ?? undefined },
+    { funder: opp.funder, archetype, fields, priorities: opp.priorities ?? undefined, funderContext },
     ledger,
   );
 
