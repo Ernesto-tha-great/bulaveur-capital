@@ -158,29 +158,49 @@ export interface ResearchReport {
   createdAt: string;
   findings?: Finding[];
 }
-export interface PoolTarget {
-  sleeve: string;
-  targetPct: number;
+/** One concrete position the PM books in a product. */
+export interface Position {
+  instrument: string;
+  country: string;
+  type: string;
+  tenorDays: number;
+  indicativeYieldPct: number | null;
+  sizePct: number;
+  sizeNote: string | null;
+  timing: string;
+  almTier: string | null;
+  basedOn: string | null;
   rationale: string;
 }
-export interface PoolPlan {
-  pool: "Stable Yield" | "Locked" | "Single Asset";
-  investableSummary: string;
+export interface ProductPlan {
+  product: "Flexible Yield" | "Fixed Yield" | "Term Deals";
+  mandate: string;
   reserveTargetPct: number;
-  targets: PoolTarget[];
-  actions: string[];
+  walDays: number | null;
+  positions: Position[];
+  liquidityCheck: string;
+  concentrationCheck: string;
   risks: string[];
+}
+/** The full PM book (stored in the plan record's `pools` field). */
+export interface PlanBody {
+  thesis: string;
+  marketView: string;
+  products: ProductPlan[];
+  crossPortfolioNotes: string;
 }
 export interface AllocationPlan {
   id: string;
-  asOf: string;
-  summary: string;
-  pools: PoolPlan[];
+  createdAt: string;
+  summary: string; // = thesis
+  pools: PlanBody; // full instrument-level plan
   crossPortfolioNotes?: string | null;
   poolState?: string | null;
   status: string;
   costUsd: number;
-  createdAt: string;
+}
+export interface SweepStatus {
+  running: { equity: boolean; fixed_income: boolean };
 }
 export interface EquityName {
   name: string;
@@ -191,6 +211,7 @@ export interface FiRegion {
   name: string;
   subject: string;
   region: string;
+  bloc?: string;
 }
 export interface DeskUniverse {
   equity: EquityName[];
@@ -225,6 +246,12 @@ export const api = {
   desks: () => req<DeskUniverse>("/api/desks"),
   runDeskDeepDive: (kind: "equity" | "fixed_income", subject: string, region?: string) =>
     req<ResearchReport>("/api/desks/run", { method: "POST", body: JSON.stringify({ kind, subject, region }) }),
+  sweepDesks: (kind: "equity" | "fixed_income" | "both") =>
+    req<{ started: string[]; running: SweepStatus["running"]; universe: { equity: number; fixedIncome: number } }>(
+      "/api/desks/sweep",
+      { method: "POST", body: JSON.stringify({ kind }) },
+    ),
+  sweepStatus: () => req<SweepStatus>("/api/desks/sweep"),
 
   // ── Portfolio manager (allocation plans) ────────────────────────────
   plans: () => req<AllocationPlan[]>("/api/advisory/plans"),

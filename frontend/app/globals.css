@@ -369,6 +369,46 @@ th { color: var(--muted); background: var(--surface-subtle); font-size: 10.5px; 
 .pool-body li { margin: 3px 0; }
 .reserve { color: var(--accent); font-weight: 620; }
 
+/* ── Autonomous coverage panel ────────────────────────────────────────── */
+.coverage { border: 1px solid var(--border-strong); background: var(--surface); border-radius: var(--radius); }
+.coverage-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 15px; border-bottom: 1px solid var(--border); }
+.coverage-row:last-child { border-bottom: 0; }
+.coverage-n { margin-top: 3px; font-size: 22px; font-weight: 640; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.coverage-n span { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.coverage-cadence { margin-top: 3px; font-size: 11.5px; }
+
+/* ── PM book / allocation blotter ─────────────────────────────────────── */
+.plan-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.thesis { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border-strong); border-left: 2px solid var(--accent); border-radius: var(--radius); }
+.thesis p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: #2f3333; max-width: 78ch; }
+
+.product { padding: 0; overflow: hidden; }
+.product-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 13px 15px; background: var(--surface-subtle); border-bottom: 1px solid var(--border); }
+.product-head h3 { font-size: 14.5px; }
+.product-alias { font-size: 11px; }
+.product-stats { display: flex; gap: 14px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.product-stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+.product-mandate { padding: 10px 15px 0; color: var(--muted); font-size: 12.5px; }
+
+.blotter-wrap { padding: 10px 15px 4px; overflow-x: auto; }
+.blotter { width: 100%; border-collapse: collapse; font-size: 12.5px; background: transparent; }
+.blotter thead th { position: sticky; top: 0; padding: 6px 10px 6px 0; color: var(--faint); background: transparent; border-bottom: 1px solid var(--border-strong); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; text-align: left; white-space: nowrap; }
+.blotter th.num, .blotter td.num { text-align: right; padding-right: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.blotter td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.blotter tr:last-child td { border-bottom: 0; }
+.blotter td.num b { font-weight: 660; }
+.pos-inst { font-weight: 620; color: var(--text); }
+.pos-sub { margin-top: 2px; color: var(--faint); font-size: 11px; }
+.pos-why { margin-top: 4px; max-width: 62ch; color: var(--muted); font-size: 11.5px; line-height: 1.45; white-space: normal; }
+
+.product-foot { display: grid; gap: 5px; padding: 12px 15px 14px; border-top: 1px solid var(--border); color: #45494a; font-size: 12px; }
+.mini-label { display: inline-block; min-width: 92px; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+
+.plan-prior summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; cursor: pointer; border-bottom: 1px solid var(--border); font-size: 12.5px; font-weight: 560; list-style: none; }
+.plan-prior summary::-webkit-details-marker { display: none; }
+.plan-prior summary:hover { background: var(--surface-subtle); }
+.plan-prior[open] summary { background: var(--surface-subtle); }
+
 /* ── Prose (reading scope for reports / long-form) ────────────────────── */
 .prose { max-width: 68ch; color: #23262a; font-size: 15px; line-height: 1.68; }
 .prose > :first-child { margin-top: 0; }

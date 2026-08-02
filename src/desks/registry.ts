@@ -1,33 +1,92 @@
 /**
  * The research desks' coverage universe. The Equity desk does per-name deep-dives;
- * the Fixed-Income desk does per-region sovereign/credit deep-dives. Both run the
- * deep-research engine — edit these lists to change coverage.
+ * the Fixed-Income desk does per-region sovereign / money-market deep-dives. Both
+ * run the deep-research engine. The autonomous sweeps cover this whole universe on
+ * a schedule; editing these lists changes what Bulaveur covers on its own.
+ *
+ * Fixed-income subjects lean deliberately toward short-duration instruments
+ * (T-bills, money-market, short sovereign/credit) because those reports are what
+ * the portfolio manager consumes to build Piron's pools.
  */
 export interface EquityName {
   name: string;
   ticker?: string;
-  region?: string;
+  region: string;
 }
-
-export const EQUITY_WATCHLIST: EquityName[] = [
-  { name: "Apple Inc.", ticker: "AAPL", region: "US" },
-  { name: "NVIDIA Corporation", ticker: "NVDA", region: "US" },
-  { name: "Geregu Power Plc", ticker: "GEREGU", region: "NG" },
-  { name: "MTN Group", ticker: "MTN", region: "ZA" },
-  { name: "Vale S.A.", ticker: "VALE", region: "BR" },
-];
 
 export interface FiRegion {
   name: string;
   /** The subject phrase handed to the fixed-income deep-dive. */
   subject: string;
   region: string;
+  bloc: "Africa" | "LatAm" | "EM Europe" | "Asia" | "MENA" | "DM";
 }
 
+const fi = (name: string, region: string, bloc: FiRegion["bloc"]): FiRegion => ({
+  name,
+  region,
+  bloc,
+  subject: `${name} sovereign & money markets: Treasury-bill and short bond yields, policy rate, inflation, FX, and short-term credit outlook`,
+});
+
 export const FI_REGIONS: FiRegion[] = [
-  { name: "Nigeria", subject: "Nigeria sovereign debt, macro, rates, FX and credit outlook", region: "NG" },
-  { name: "Brazil", subject: "Brazil sovereign debt, macro, rates, FX and credit outlook", region: "BR" },
-  { name: "Mexico", subject: "Mexico sovereign debt, macro, rates, FX and credit outlook", region: "MX" },
-  { name: "South Africa", subject: "South Africa sovereign debt, macro, rates, FX and credit outlook", region: "ZA" },
-  { name: "Türkiye", subject: "Türkiye sovereign debt, macro, rates, FX and credit outlook", region: "TR" },
+  // Africa
+  fi("Nigeria", "NG", "Africa"),
+  fi("Egypt", "EG", "Africa"),
+  fi("Kenya", "KE", "Africa"),
+  fi("Ghana", "GH", "Africa"),
+  fi("South Africa", "ZA", "Africa"),
+  fi("Côte d'Ivoire", "CI", "Africa"),
+  // LatAm
+  fi("Brazil", "BR", "LatAm"),
+  fi("Mexico", "MX", "LatAm"),
+  fi("Colombia", "CO", "LatAm"),
+  fi("Peru", "PE", "LatAm"),
+  fi("Dominican Republic", "DO", "LatAm"),
+  // EM Europe
+  fi("Türkiye", "TR", "EM Europe"),
+  fi("Poland", "PL", "EM Europe"),
+  fi("Romania", "RO", "EM Europe"),
+  fi("Hungary", "HU", "EM Europe"),
+  // Asia
+  fi("India", "IN", "Asia"),
+  fi("Indonesia", "ID", "Asia"),
+  fi("Vietnam", "VN", "Asia"),
+  fi("Philippines", "PH", "Asia"),
+  // MENA
+  fi("Saudi Arabia", "SA", "MENA"),
+  fi("United Arab Emirates", "AE", "MENA"),
+  fi("Morocco", "MA", "MENA"),
+  // DM anchor (rates benchmark for pricing EM spreads)
+  fi("United States", "US", "DM"),
 ];
+
+export const EQUITY_WATCHLIST: EquityName[] = [
+  // US mega-cap (liquidity + read-through)
+  { name: "Apple Inc.", ticker: "AAPL", region: "US" },
+  { name: "NVIDIA Corporation", ticker: "NVDA", region: "US" },
+  { name: "Microsoft Corporation", ticker: "MSFT", region: "US" },
+  // Nigeria
+  { name: "Geregu Power Plc", ticker: "GEREGU", region: "NG" },
+  { name: "Dangote Cement Plc", ticker: "DANGCEM", region: "NG" },
+  { name: "MTN Nigeria Communications Plc", ticker: "MTNN", region: "NG" },
+  // South Africa
+  { name: "MTN Group", ticker: "MTN", region: "ZA" },
+  { name: "Naspers Limited", ticker: "NPN", region: "ZA" },
+  // Brazil
+  { name: "Vale S.A.", ticker: "VALE", region: "BR" },
+  { name: "Petróleo Brasileiro S.A. (Petrobras)", ticker: "PBR", region: "BR" },
+  { name: "Nu Holdings", ticker: "NU", region: "BR" },
+  // India
+  { name: "Infosys Limited", ticker: "INFY", region: "IN" },
+  { name: "HDFC Bank Limited", ticker: "HDB", region: "IN" },
+  // Mexico
+  { name: "América Móvil", ticker: "AMX", region: "MX" },
+  // Egypt
+  { name: "Commercial International Bank", ticker: "COMI", region: "EG" },
+  // Kenya
+  { name: "Safaricom Plc", ticker: "SCOM", region: "KE" },
+];
+
+/** Coverage blocs, for surfacing the universe in the console. */
+export const FI_BLOCS = ["Africa", "LatAm", "EM Europe", "Asia", "MENA", "DM"] as const;

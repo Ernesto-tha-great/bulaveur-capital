@@ -10,7 +10,7 @@ import { draftTweet } from "../../agents/tweet";
 import { noteToMarkdown, noteToDocx, slugify } from "../../lib/export";
 import { deepResearch } from "../../research/engine";
 import { storeResearchReport } from "../../research/store";
-import { runEquityDeepDive, runSovereignDeepDive } from "../../desks/desk";
+import { runEquityDeepDive, runSovereignDeepDive, sweepEquityDesk, sweepFixedIncomeDesk } from "../../desks/desk";
 import { EQUITY_WATCHLIST, FI_REGIONS } from "../../desks/registry";
 import { adviseAllocation } from "../../advisory/pm";
 import { missions } from "../../missions/index";
@@ -234,13 +234,13 @@ platform.get("/advisory/plans", async (c) =>
 platform.post("/advisory/plan", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   try {
-    const { plan, poolStateText, costUsd } = await adviseAllocation(b.snapshot);
+    const { plan, poolStateText, researchSubjects, costUsd } = await adviseAllocation(b.snapshot);
     const rec = await prisma.allocationPlan.create({
       data: {
-        summary: plan.summary,
-        pools: plan.pools as never,
+        summary: plan.thesis,
+        pools: plan as never, // full instrument-level plan (thesis, marketView, products, notes)
         crossPortfolioNotes: plan.crossPortfolioNotes,
-        poolState: poolStateText.slice(0, 4000),
+        poolState: `Grounded in research: ${researchSubjects.join(", ") || "none"}\n\n${poolStateText}`.slice(0, 4000),
         costUsd,
         status: "draft",
       },
@@ -254,6 +254,37 @@ platform.post("/advisory/plan", async (c) => {
 
 // ── Research desks (engine-backed deep-dives) ─────────────────────────
 platform.get("/desks", (c) => c.json({ equity: EQUITY_WATCHLIST, fixedIncome: FI_REGIONS }));
+
+/** In-process guard so a sweep can't be double-started while one is running. */
+const sweeping = { equity: false, fixed_income: false };
+
+/**
+ * Manually kick off a full desk sweep across the whole coverage universe. Runs in
+ * the background (reports land as they finish; poll GET /research/reports). The two
+ * desks are independent — starting one never blocks the other. The same sweeps also
+ * run autonomously on a schedule (see GET /missions).
+ */
+platform.post("/desks/sweep", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const kind = b.kind === "equity" || b.kind === "fixed_income" || b.kind === "both" ? b.kind : "both";
+  const started: string[] = [];
+
+  const kick = (which: "equity" | "fixed_income", fn: () => Promise<unknown>) => {
+    if (sweeping[which]) return;
+    sweeping[which] = true;
+    started.push(which);
+    void fn()
+      .catch((err) => logger.error({ which, err: String(err) }, "api.desks.sweep.fail"))
+      .finally(() => { sweeping[which] = false; });
+  };
+
+  if (kind === "equity" || kind === "both") kick("equity", sweepEquityDesk);
+  if (kind === "fixed_income" || kind === "both") kick("fixed_income", sweepFixedIncomeDesk);
+
+  return c.json({ started, running: { ...sweeping }, universe: { equity: EQUITY_WATCHLIST.length, fixedIncome: FI_REGIONS.length } }, 202);
+});
+
+platform.get("/desks/sweep", (c) => c.json({ running: { ...sweeping } }));
 
 platform.post("/desks/run", async (c) => {
   const b = await c.req.json().catch(() => ({}));
