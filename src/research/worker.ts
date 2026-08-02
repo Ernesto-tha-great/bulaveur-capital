@@ -16,13 +16,13 @@ export interface Finding {
 const FindingsSchema = z.object({
   findings: z
     .array(z.object({ claim: z.string(), value: z.string().optional(), sourceIndex: z.number().int() }))
-    .max(24),
+    .max(36),
 });
 
 /** Read the top result URLs into clean text (bounded, failure-tolerant). */
 async function readSources(results: SearchResult[], max: number): Promise<{ result: SearchResult; text: string }[]> {
   const settled = await Promise.allSettled(
-    results.slice(0, max).map(async (r) => ({ result: r, text: await fetchUrl(r.url, 6000) })),
+    results.slice(0, max).map(async (r) => ({ result: r, text: await fetchUrl(r.url, 9000) })),
   );
   return settled.flatMap((s) => (s.status === "fulfilled" && s.value.text.length > 200 ? [s.value] : []));
 }
@@ -36,17 +36,17 @@ async function readSources(results: SearchResult[], max: number): Promise<{ resu
 export async function runObjective(objective: Objective, ledger: BudgetLedger): Promise<Finding[]> {
   // The planner's classes bias ranking, but we search broadly for coverage.
   const searches = await Promise.all(
-    objective.queries.slice(0, 2).map((q) => searchSources(q, { perSourceLimit: 4 })),
+    objective.queries.slice(0, 3).map((q) => searchSources(q, { perSourceLimit: 4 })),
   );
   const seen = new Set<string>();
-  const results = searches.flat().filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true))).slice(0, 10);
+  const results = searches.flat().filter((r) => (seen.has(r.url) ? false : (seen.add(r.url), true))).slice(0, 12);
   if (results.length === 0) return [];
 
   const findings: Finding[] = [];
   const covered = new Set<string>();
 
   // 1. Read + extract the top fetchable sources (depth).
-  const read = await readSources(results, 5);
+  const read = await readSources(results, 7);
   if (read.length > 0) {
     const corpus = read.map((r, i) => `[${i}] ${r.result.title} (${r.result.url})\n${r.text}`).join("\n\n---\n\n");
     try {
@@ -56,8 +56,11 @@ export async function runObjective(objective: Objective, ledger: BudgetLedger): 
         ledger,
         system:
           "Extract concrete, citable findings that answer the question, using ONLY the numbered sources. Each finding is a " +
-          "factual claim, an optional numeric value, and the sourceIndex it came from. Prefer specific figures, dates, names. Never invent.",
-        prompt: `Question: ${objective.question}\n\nSources:\n${corpus.slice(0, 24_000)}`,
+          "factual claim, an optional numeric value, and the sourceIndex it came from. Capture HARD DATA precisely: rates/yields " +
+          "by tenor (e.g. '91-day T-bill stop rate: 21.5%'), auction stop rates and bid-to-cover, bond and sukuk yields, policy rate, " +
+          "inflation, FX levels/reserves, issuance sizes and dates; for companies capture financial line items (revenue, margins, EPS, " +
+          "debt, cash) with the exact figure and period. Prefer specific numbers, dates, tenors and names over vague statements. Never invent.",
+        prompt: `Question: ${objective.question}\n\nSources:\n${corpus.slice(0, 30_000)}`,
       });
       for (const f of object.findings) {
         const src = read[f.sourceIndex];

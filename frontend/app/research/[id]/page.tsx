@@ -17,6 +17,7 @@ export default function ReportReader() {
   const { id } = useParams<{ id: string }>();
   const { data: r, loading, error } = useApi(() => api.report(id), [id]);
   const [copied, setCopied] = useState(false);
+  const [showSources, setShowSources] = useState(false);
 
   const body = useMemo(() => (r ? stripLeadingH1(r.bodyMarkdown) : ""), [r]);
   const toc = useMemo(() => extractToc(body), [body]);
@@ -63,13 +64,19 @@ export default function ReportReader() {
           <Markdown>{body}</Markdown>
 
           {r.findings && r.findings.length > 0 && (
-            <section id="research-trail">
+            <section id="sources">
               <div className="divider" />
-              <h2>Research trail</h2>
-              <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-                {r.findings.length} evidence points this report is grounded in.
-              </p>
-              {r.findings.map((f) => <FindingRow key={f.id} f={f} />)}
+              <button className="btn ghost small" onClick={() => setShowSources((s) => !s)} aria-expanded={showSources}>
+                {showSources ? "Hide sources" : `Show sources (${r.findings.length})`}
+              </button>
+              {showSources && (
+                <div style={{ marginTop: 12 }}>
+                  <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
+                    The evidence this report is grounded in.
+                  </p>
+                  {r.findings.map((f) => <FindingRow key={f.id} f={f} />)}
+                </div>
+              )}
             </section>
           )}
         </div>
@@ -87,9 +94,6 @@ export default function ReportReader() {
                   {t.text}
                 </a>
               ))}
-              {r.findings && r.findings.length > 0 && (
-                <a href="#research-trail" className={active === "research-trail" ? "on" : ""}>Research trail</a>
-              )}
             </nav>
           </aside>
         )}

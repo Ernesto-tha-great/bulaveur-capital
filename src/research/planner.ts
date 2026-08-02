@@ -15,7 +15,7 @@ export type Objective = z.infer<typeof ObjectiveSchema>;
 
 export const PlanSchema = z.object({
   reportTitle: z.string(),
-  objectives: z.array(ObjectiveSchema).min(3).max(8),
+  objectives: z.array(ObjectiveSchema).min(5).max(9),
 });
 export type Plan = z.infer<typeof PlanSchema>;
 
@@ -25,10 +25,15 @@ export async function planResearch(topic: string, profile: ReportProfile, ledger
     schema: PlanSchema,
     ledger,
     system:
-      `You are the lead analyst planning a ${profile.label} for a hedge fund. Decompose the topic into 4–7 focused ` +
-      `research objectives that together produce a comprehensive, cited report. ${profile.objectiveHints} ` +
-      `For each objective: a precise question, 1–3 concrete search queries that include the subject name, and the relevant ` +
-      `source classes chosen from: ${ALL_CLASSES.join(", ")}. Be specific to the subject — no generic filler.`,
+      `You are the lead analyst planning a ${profile.label} for a hedge fund. Decompose the topic into 6–9 focused, ` +
+      `NON-overlapping research objectives that together produce a decision-useful, alpha-oriented report. ${profile.objectiveHints}\n\n` +
+      `Queries must be SPECIFIC and target PRIMARY, data-bearing sources — not vague ("<country> economy"). Examples of good queries:\n` +
+      `• fixed income: "<country> treasury bill auction stop rate 91 182 364 day", "<country> DMO FGN bond auction result yield", ` +
+      `"<country> central bank monetary policy rate decision", "<country> sukuk issuance", "<country> commercial paper rate", "<country> eurobond yield".\n` +
+      `• equity: "<company> Q_ results revenue net income", "<company> income statement balance sheet", "<company> annual report filing", ` +
+      `"<company> analyst estimates guidance", "<company> valuation P/E EV/EBITDA peers".\n` +
+      `Always include at least one objective explicitly about relative value / the trade recommendation. For each objective give a precise ` +
+      `question, 1–3 concrete queries including the subject name, and source classes from: ${ALL_CLASSES.join(", ")}.`,
     prompt: `Topic: ${topic}\n\nProduce the research plan (a report title and the objectives).`,
   });
   return object;

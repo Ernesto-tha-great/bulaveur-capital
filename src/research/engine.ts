@@ -4,8 +4,9 @@ import { logger } from "../core/logger";
 import { resolveProfile, type ReportProfile } from "./profiles";
 import { planResearch } from "./planner";
 import { runObjective, type Finding } from "./worker";
-import { buildCitations, synthesize, extractSection } from "./synthesize";
+import { synthesize, extractSection } from "./synthesize";
 import { critique } from "./critic";
+import { factCheck } from "./factcheck";
 import { makeTeaser } from "./teaser";
 
 export interface DeepResearchResult {
@@ -35,7 +36,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R
  * extract cited findings) → synthesize a full cited report → editor critique +
  * one bounded revision → teaser. Grounded in the free source layer.
  */
-export async function deepResearch(subject: string, profileKey?: string, budgetUsd = 1.0): Promise<DeepResearchResult> {
+export async function deepResearch(subject: string, profileKey?: string, budgetUsd = 1.5): Promise<DeepResearchResult> {
   const ledger = new BudgetLedger(budgetUsd);
   const profile = resolveProfile(profileKey);
   logger.info({ subject, profile: profile.kind }, "research.start");
@@ -45,19 +46,27 @@ export async function deepResearch(subject: string, profileKey?: string, budgetU
   logger.info({ objectives: plan.objectives.length, findings: findings.length }, "research.findings");
   if (findings.length === 0) throw new Error(`No findings — the source layer returned nothing usable for "${subject}".`);
 
-  const { citations, byUrl } = buildCitations(findings);
-  let body = await synthesize(subject, plan.reportTitle, profile, findings, citations, byUrl, ledger);
+  const findingsCorpus = findings.map((f) => `${f.claim} ${f.value ?? ""}`).join(" ");
+  let body = await synthesize(subject, plan.reportTitle, profile, findings, ledger);
 
-  const crit = await critique(body, profile.sections, ledger);
-  if (!crit.ok && (crit.issues.length > 0 || crit.missing.length > 0)) {
-    const notes = [...crit.issues, ...crit.missing.map((m) => `missing/empty section: ${m}`)].join("; ");
-    logger.info({ issues: crit.issues.length, missing: crit.missing.length }, "research.revising");
-    body = await synthesize(subject, plan.reportTitle, profile, findings, citations, byUrl, ledger, notes);
+  // Editor + fact-checker run together; their notes fold into ONE bounded revision.
+  // The fact-checker is the guard against stale-memory claims (e.g. wrong "largest
+  // economy" rankings) that would poison a trade recommendation.
+  const [crit, fc] = await Promise.all([
+    critique(body, profile.sections, ledger),
+    factCheck(body, findingsCorpus, ledger),
+  ]);
+  const notes = [
+    ...(crit.ok ? [] : crit.issues),
+    ...crit.missing.map((m) => `missing/empty section: ${m}`),
+    ...fc.issues.map((i) => `fact-check: ${i}`),
+  ];
+  if (notes.length > 0) {
+    logger.info({ issues: crit.issues.length, missing: crit.missing.length, factIssues: fc.issues.length }, "research.revising");
+    body = await synthesize(subject, plan.reportTitle, profile, findings, ledger, notes.join("; "));
   }
 
   // Fabrication guard: numbers in the report should trace to the findings corpus.
-  // Strip [n] citation markers first so they aren't mistaken for unverified numbers.
-  const findingsCorpus = findings.map((f) => `${f.claim} ${f.value ?? ""}`).join(" ");
   const bodyForCheck = body.replace(/\[\d+(?:\s*,\s*\d+)*\]/g, " ");
   const fab = checkFabrication(bodyForCheck, findingsCorpus);
 
