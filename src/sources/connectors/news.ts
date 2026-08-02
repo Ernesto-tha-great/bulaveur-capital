@@ -2,7 +2,7 @@ import type { Source, SearchResult, SourceClass } from "../types";
 import { getJson, getText, rateLimiter } from "../http";
 import { logger } from "../../core/logger";
 
-/** Minimal RSS <item> parser (title/link/pubDate). */
+/** Minimal RSS <item> parser (title/link/description/pubDate). */
 function parseRss(xml: string, limit: number, source: string, sourceClass: SourceClass): SearchResult[] {
   return xml
     .split(/<item[ >]/i)
@@ -10,23 +10,36 @@ function parseRss(xml: string, limit: number, source: string, sourceClass: Sourc
     .map((it) => {
       const pick = (tag: string) =>
         (it.match(new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`, "i"))?.[1] ?? "").trim();
-      return { title: pick("title"), url: pick("link"), publishedAt: pick("pubDate") || undefined, source, sourceClass };
+      const desc = pick("description").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ").replace(/\s+/g, " ").trim();
+      return {
+        title: pick("title"),
+        url: pick("link"),
+        snippet: desc ? desc.slice(0, 240) : undefined,
+        publishedAt: pick("pubDate") || undefined,
+        source,
+        sourceClass,
+      };
     })
     .filter((r) => r.url && r.title);
 }
 
-// ── GDELT — global news, 100+ languages (rate-limited ~1 req/5s) ───────
+// ── GDELT — global news (rate-limited; capped per process to bound latency) ──
 const gdeltThrottle = rateLimiter(5200);
+let gdeltCalls = 0;
+const GDELT_MAX = 6;
 interface GdeltArt { url: string; title?: string; domain?: string; seendate?: string }
 export const gdelt: Source = {
   id: "gdelt",
   name: "GDELT (global news)",
   classes: ["news", "sentiment"],
   async search(query, opts) {
+    if (gdeltCalls >= GDELT_MAX) return [];
+    gdeltCalls++;
     await gdeltThrottle();
-    const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=ArtList&format=json&maxrecords=${opts?.limit ?? 12}&sort=DateDesc`;
     try {
-      const json = await getJson<{ articles?: GdeltArt[] }>(url);
+      const json = await getJson<{ articles?: GdeltArt[] }>(
+        `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=ArtList&format=json&maxrecords=${opts?.limit ?? 12}&sort=DateDesc`,
+      );
       return (json.articles ?? []).map((a) => ({
         title: a.title || a.domain || a.url,
         url: a.url,
@@ -42,7 +55,23 @@ export const gdelt: Source = {
   },
 };
 
-// ── Google News RSS ───────────────────────────────────────────────────
+// ── Bing News RSS — direct article URLs + snippets (reliable, readable) ──
+export const bingNews: Source = {
+  id: "bing-news",
+  name: "Bing News",
+  classes: ["news"],
+  async search(query, opts) {
+    try {
+      const xml = await getText(`https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss`);
+      return parseRss(xml, opts?.limit ?? 10, "bing-news", "news");
+    } catch (e) {
+      logger.debug({ err: String(e) }, "bingnews.search.fail");
+      return [];
+    }
+  },
+};
+
+// ── Google News RSS (broad; redirect URLs, snippet from description) ───
 export const googleNews: Source = {
   id: "google-news",
   name: "Google News",
@@ -60,7 +89,7 @@ export const googleNews: Source = {
   },
 };
 
-// ── Hacker News (Algolia) — tech/finance discussion ───────────────────
+// ── Hacker News (Algolia) ─────────────────────────────────────────────
 interface HnHit { title?: string; story_title?: string; url?: string; objectID: string; created_at?: string }
 export const hackerNews: Source = {
   id: "hn",

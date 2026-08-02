@@ -8,6 +8,8 @@ import { runEquityDesk, formatEquityNote, rankEquityIdeas } from "../../agents/e
 import { checkFabrication } from "../../agents/fabrication";
 import { draftTweet } from "../../agents/tweet";
 import { noteToMarkdown, noteToDocx, slugify } from "../../lib/export";
+import { deepResearch } from "../../research/engine";
+import { storeResearchReport } from "../../research/store";
 import { missions } from "../../missions/index";
 import { makeQueue } from "../../core/queue/queue";
 
@@ -155,6 +157,61 @@ platform.get("/research/notes/:id/export", async (c) => {
     });
   }
   const buf = await noteToDocx(note.title, note.body);
+  return new Response(new Uint8Array(buf), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
+});
+
+// ── Deep research (the v2 engine) ─────────────────────────────────────
+/** Run a full deep-research report on any subject. Long-running (multi-minute). */
+platform.post("/research/deep", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const subject = String(b.subject ?? "").trim();
+  if (!subject) return c.json({ error: "subject is required" }, 400);
+  try {
+    const result = await deepResearch(subject, b.profile);
+    const report = await storeResearchReport(result, b.region);
+    return c.json({ report, findings: result.findings.length, flags: result.fabricationFlags }, 201);
+  } catch (err) {
+    logger.error({ subject, err: String(err) }, "api.research.deep.fail");
+    return c.json({ error: String(err) }, 502);
+  }
+});
+
+platform.get("/research/reports", async (c) => {
+  const kind = c.req.query("kind");
+  const reports = await prisma.researchReport.findMany({
+    where: kind ? { kind: kind as never } : undefined,
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+  return c.json(reports);
+});
+
+platform.get("/research/reports/:id", async (c) => {
+  const report = await prisma.researchReport.findUnique({
+    where: { id: c.req.param("id") },
+    include: { findings: true },
+  });
+  return report ? c.json(report) : c.json({ error: "not found" }, 404);
+});
+
+platform.get("/research/reports/:id/export", async (c) => {
+  const report = await prisma.researchReport.findUnique({ where: { id: c.req.param("id") } });
+  if (!report) return c.json({ error: "not found" }, 404);
+  const format = c.req.query("format") === "docx" ? "docx" : "md";
+  const filename = `${slugify(report.title)}.${format}`;
+  if (format === "md") {
+    return c.body(noteToMarkdown(report.title, report.bodyMarkdown), 200, {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    });
+  }
+  const buf = await noteToDocx(report.title, report.bodyMarkdown);
   return new Response(new Uint8Array(buf), {
     status: 200,
     headers: {

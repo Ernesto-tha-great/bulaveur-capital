@@ -195,6 +195,52 @@ enum RecAction {
   watch
 }
 
+// ── Deep research (the v2 engine) ─────────────────────────────────────
+
+enum ReportKind {
+  equity
+  fixed_income
+  sector
+  deep_research
+}
+
+/// A full, cited deep-research report (blog/Substack-ready) with its grounded findings.
+model ResearchReport {
+  id               String     @id @default(cuid())
+  kind             ReportKind
+  subject          String // e.g. "Geregu Power", "Nigeria sovereign"
+  region           String?
+  profile          String
+  title            String
+  executiveSummary String?
+  bodyMarkdown     String
+  sections         Json?
+  teaser           String?
+  tweet            String?
+  status           NoteStatus @default(in_review)
+  costUsd          Float      @default(0)
+  createdAt        DateTime   @default(now())
+  findings         Finding[]
+
+  @@index([kind, createdAt])
+}
+
+/// A grounded claim behind a citation in a report.
+model Finding {
+  id          String         @id @default(cuid())
+  reportId    String
+  report      ResearchReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  objective   String
+  claim       String
+  value       String?
+  sourceUrl   String
+  sourceTitle String?
+  sourceClass String?
+  createdAt   DateTime       @default(now())
+
+  @@index([reportId])
+}
+
 model Recommendation {
   id           String       @id @default(cuid())
   noteId       String?
