@@ -4,6 +4,7 @@ import { gdelt, bingNews, googleNews, hackerNews } from "./connectors/news";
 import { wikipedia, webSearch } from "./connectors/web";
 import { edgarSearch } from "./connectors/filings";
 import { yahoo, fx, coingecko, fdic } from "./connectors/markets";
+import { sovereignRates } from "./connectors/rates";
 import { arxiv } from "./connectors/academic";
 
 export { fetchUrl } from "./http";
@@ -22,6 +23,7 @@ export const SOURCES: Source[] = [
   fx,
   coingecko,
   fdic,
+  sovereignRates,
   arxiv,
 ];
 
