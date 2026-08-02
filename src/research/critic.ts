@@ -14,11 +14,13 @@ export async function critique(report: string, sections: string[], ledger: Budge
     task: { capability: "judge", complexity: "high", label: "research-critic" },
     schema: CritiqueSchema,
     ledger,
+    timeoutMs: 180_000, // reviews the full-length report
     system:
-      "You are the editor of a hedge-fund research desk. Review the report for section coverage, citation density (claims " +
-      "should carry [n] citations), unsupported numbers, internal contradictions, and hype. Be strict and specific. " +
-      "Return ok=true only if it is genuinely publication-ready.",
-    prompt: `Required sections: ${sections.join(", ")}\n\nReport:\n${report.slice(0, 40_000)}`,
+      "You are the editor of a hedge-fund research desk. Review the report for: section coverage; DEPTH and SPECIFICITY " +
+      "(real numbers — rates by tenor, yields, financial line items — not vague statements); a clear, actionable trade " +
+      "recommendation; internal contradictions; unsupported or generic claims; and hype. Flag any section that reads like it " +
+      "'just googled the subject' without hard data. Be strict and specific. Return ok=true only if it is genuinely decision-useful.",
+    prompt: `Required sections: ${sections.join(", ")}\n\nReport:\n${report.slice(0, 48_000)}`,
   });
   return object;
 }

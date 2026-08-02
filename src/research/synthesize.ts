@@ -2,54 +2,47 @@ import { BudgetLedger, routedGenerateText } from "../core/models/model-router";
 import type { ReportProfile } from "./profiles";
 import type { Finding } from "./worker";
 
-export interface Citation {
-  n: number;
-  url: string;
-  title?: string;
-}
-
-/** Assign a stable [n] citation index to each unique source URL. */
-export function buildCitations(findings: Finding[]): { citations: Citation[]; byUrl: Map<string, number> } {
-  const byUrl = new Map<string, number>();
-  const citations: Citation[] = [];
-  for (const f of findings) {
-    if (!byUrl.has(f.sourceUrl)) {
-      const n = citations.length + 1;
-      byUrl.set(f.sourceUrl, n);
-      citations.push({ n, url: f.sourceUrl, title: f.sourceTitle });
-    }
-  }
-  return { citations, byUrl };
-}
-
-/** Write the full markdown report, grounded strictly in the findings, with [n] citations. */
+/**
+ * Write the full markdown report as a hedge-fund alpha note. Facts, figures and
+ * rankings are grounded STRICTLY in the findings (no memory, no stale superlatives);
+ * analysis, relative value and the trade recommendation are the analyst's judgment,
+ * clearly framed. Clean prose — sources live behind the reader's toggle, not inline.
+ */
 export async function synthesize(
   topic: string,
   title: string,
   profile: ReportProfile,
   findings: Finding[],
-  citations: Citation[],
-  byUrl: Map<string, number>,
   ledger: BudgetLedger,
-  critique?: string,
+  reviseNotes?: string,
 ): Promise<string> {
   const findingsText = findings
-    .map((f) => `- (${f.objective}) ${f.claim}${f.value ? ` [${f.value}]` : ""} [${byUrl.get(f.sourceUrl)}]`)
+    .map((f) => `- (${f.objective}) ${f.claim}${f.value ? ` — ${f.value}` : ""}`)
     .join("\n");
-  const sourceList = citations.map((c) => `[${c.n}] ${c.title ?? c.url} — ${c.url}`).join("\n");
 
   const { text } = await routedGenerateText({
     task: { capability: "draft", complexity: "high", label: "synthesize" },
     ledger,
+    maxOutputTokens: 9000, // ~5000-word report needs headroom
+    timeoutMs: 300_000, // full report generation runs well past the 120s default
+
     system:
-      `You are a hedge-fund senior analyst writing a ${profile.label} as a full markdown report. Use ONLY the findings ` +
-      `provided — never invent facts or numbers. Cite every non-obvious claim inline with [n] matching the source list. ` +
-      `Structure the report with these sections (## headings): ${profile.sections.join(", ")}. Use markdown tables for ` +
-      `numeric data. Target 2000–4000 words, sober and specific, no hype. End with a "## Sources" section listing each [n] and its URL.`,
+      `You are a senior hedge-fund analyst writing a ${profile.label} for an investment committee and a trading desk that will ACT on it.\n\n` +
+      `GROUNDING (critical): Base every fact, figure, rate and ranking ONLY on the FINDINGS below. Do NOT state facts from memory or general knowledge. ` +
+      `Superlatives and rankings ("largest", "biggest", "first", "only", "leading", "fastest-growing") are frequently OUTDATED — never assert one unless a ` +
+      `finding explicitly supports it; otherwise omit it. If the findings lack a figure you want, note the gap in one clause rather than guessing. ` +
+      `You MAY and SHOULD reason, compare, interpret and form a view — the analysis and the recommendation are your judgment, framed as such — but the ` +
+      `underlying facts must trace to the findings.\n\n` +
+      `STRUCTURE: Use exactly these ## sections: ${profile.sections.join(", ")}. Present quantitative data as markdown TABLES — for fixed income the ` +
+      `Treasury-bill / bond curve and auction stop rates (tenor · rate · date); for equities the financials (revenue, margins, EPS, key balance-sheet/cash-flow lines).\n\n` +
+      `TRADE CALL: Include an explicit, executable recommendation. Equities: a LONG or SHORT with thesis, expected direction and rough magnitude, catalysts, ` +
+      `time horizon, and what would invalidate it. Fixed income: which specific instruments/tenors to BUY or AVOID, duration stance, and the carry/roll rationale.\n\n` +
+      `VOICE: Decisive, specific, quantitative, no hype, no filler. Start the document with "# ${title}". Aim for 2500–5000 words. ` +
+      `Do NOT include a sources/references/bibliography section and do NOT use bracketed [n] citation markers — write clean prose.`,
     prompt:
       `Topic: ${topic}\nReport title: ${title}\n` +
-      (critique ? `\nRevise to address these editor notes: ${critique}\n` : "") +
-      `\nFindings (with [n] citation indices):\n${findingsText}\n\nSource list:\n${sourceList}\n\nWrite the full report now.`,
+      (reviseNotes ? `\nREVISE to fix these problems (remove or correct unsupported/incorrect claims, fill gaps, keep it grounded): ${reviseNotes}\n` : "") +
+      `\nFindings (your only source of facts):\n${findingsText}\n\nWrite the full report now.`,
   });
   return text;
 }

@@ -114,6 +114,8 @@ export interface RoutedTextOptions {
   tools?: ToolSet;
   temperature?: number;
   maxOutputTokens?: number;
+  /** Per-attempt timeout override; long generations (full reports) need more than the 120s default. */
+  timeoutMs?: number;
   ledger?: BudgetLedger;
 }
 
@@ -136,7 +138,7 @@ export async function routedGenerateText(opts: RoutedTextOptions) {
         tools: opts.tools,
         temperature: opts.temperature,
         maxOutputTokens: opts.maxOutputTokens,
-        abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+        abortSignal: AbortSignal.timeout(opts.timeoutMs ?? ATTEMPT_TIMEOUT_MS),
         // AI SDK's prompt is a union of {prompt} | {messages}; supply exactly one.
         ...(opts.messages ? { messages: opts.messages } : { prompt: opts.prompt ?? "" }),
       });
@@ -160,6 +162,8 @@ export interface RoutedObjectOptions<T> {
   system?: string;
   prompt: string;
   temperature?: number;
+  /** Per-attempt timeout override for long structured generations. */
+  timeoutMs?: number;
   ledger?: BudgetLedger;
 }
 
@@ -184,7 +188,7 @@ export async function routedGenerateObject<T>(opts: RoutedObjectOptions<T>): Pro
         system: opts.system,
         prompt: opts.prompt,
         temperature: opts.temperature,
-        abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+        abortSignal: AbortSignal.timeout(opts.timeoutMs ?? ATTEMPT_TIMEOUT_MS),
       });
       opts.ledger?.record(spec, result.usage.inputTokens ?? 0, result.usage.outputTokens ?? 0);
       logger.debug({ model: spec.id, tier: spec.tier, label: opts.task.label }, "routed.object");
