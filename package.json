@@ -22,6 +22,7 @@
     "apply": "tsx src/scripts/apply.ts",
     "deck:design": "tsx src/scripts/design-deck.ts",
     "advise": "tsx src/scripts/advise.ts",
+    "allocate": "tsx src/scripts/allocate.ts",
     "discover": "tsx src/scripts/discover.ts",
     "sources": "tsx src/scripts/sources.ts",
     "research": "tsx src/scripts/research.ts",

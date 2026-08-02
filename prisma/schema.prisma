@@ -356,6 +356,21 @@ model AdvisoryNote {
   @@index([topic, createdAt])
 }
 
+/// A portfolio-manager allocation plan for Piron's pools (Fund Management Playbook).
+model AllocationPlan {
+  id                  String     @id @default(cuid())
+  asOf                DateTime   @default(now())
+  summary             String
+  pools               Json // per-pool plans (targets, actions, reserves, risks)
+  crossPortfolioNotes String?
+  poolState           String? // the input snapshot used
+  status              NoteStatus @default(draft)
+  costUsd             Float      @default(0)
+  createdAt           DateTime   @default(now())
+
+  @@index([createdAt])
+}
+
 /// Postgres-backed cache entry — memoizes expensive generations + context. We
 /// already run Postgres as the system of record, so caching lives here rather
 /// than adding a Redis dependency (Redis stays for BullMQ queues only).

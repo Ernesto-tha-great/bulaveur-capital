@@ -12,6 +12,7 @@ import { deepResearch } from "../../research/engine";
 import { storeResearchReport } from "../../research/store";
 import { runEquityDeepDive, runSovereignDeepDive } from "../../desks/desk";
 import { EQUITY_WATCHLIST, FI_REGIONS } from "../../desks/registry";
+import { adviseAllocation } from "../../advisory/pm";
 import { missions } from "../../missions/index";
 import { makeQueue } from "../../core/queue/queue";
 
@@ -221,6 +222,32 @@ platform.get("/research/reports/:id/export", async (c) => {
       "Content-Disposition": `attachment; filename="${filename}"`,
     },
   });
+});
+
+// ── Advisory / PM (Piron portfolio manager) ───────────────────────────
+platform.get("/advisory/plans", async (c) =>
+  c.json(await prisma.allocationPlan.findMany({ orderBy: { createdAt: "desc" }, take: 50 })),
+);
+
+platform.post("/advisory/plan", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  try {
+    const { plan, poolStateText, costUsd } = await adviseAllocation(b.snapshot);
+    const rec = await prisma.allocationPlan.create({
+      data: {
+        summary: plan.summary,
+        pools: plan.pools as never,
+        crossPortfolioNotes: plan.crossPortfolioNotes,
+        poolState: poolStateText.slice(0, 4000),
+        costUsd,
+        status: "draft",
+      },
+    });
+    return c.json(rec, 201);
+  } catch (err) {
+    logger.error({ err: String(err) }, "api.advisory.plan.fail");
+    return c.json({ error: String(err) }, 502);
+  }
 });
 
 // ── Research desks (engine-backed deep-dives) ─────────────────────────
