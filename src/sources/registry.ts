@@ -1,6 +1,6 @@
 import type { Source, SearchResult, SourceClass } from "./types";
 import { logger } from "../core/logger";
-import { gdelt, googleNews, hackerNews } from "./connectors/news";
+import { gdelt, bingNews, googleNews, hackerNews } from "./connectors/news";
 import { wikipedia, webSearch } from "./connectors/web";
 import { edgarSearch } from "./connectors/filings";
 import { yahoo, fx, coingecko, fdic } from "./connectors/markets";
@@ -12,6 +12,7 @@ export type { SearchResult, SourceClass, Source } from "./types";
 /** All registered connectors. Grows toward the full 70+ free-source registry. */
 export const SOURCES: Source[] = [
   gdelt,
+  bingNews,
   googleNews,
   hackerNews,
   wikipedia,
