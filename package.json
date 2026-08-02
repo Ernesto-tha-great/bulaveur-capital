@@ -23,6 +23,7 @@
     "deck:design": "tsx src/scripts/design-deck.ts",
     "advise": "tsx src/scripts/advise.ts",
     "discover": "tsx src/scripts/discover.ts",
+    "sources": "tsx src/scripts/sources.ts",
     "equity": "tsx src/scripts/equity.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
