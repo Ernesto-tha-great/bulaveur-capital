@@ -3,6 +3,7 @@ import { BudgetLedger } from "../core/models/model-router";
 import { prisma } from "../core/db";
 import { logger } from "../core/logger";
 import { draftFundraisingCopy, ARCHETYPE_ANGLE, type FunderArchetype } from "../fundraising/storyteller";
+import { researchFunder } from "../fundraising/funder-research";
 
 /**
  * Draft tailored, jargon-free fundraising copy for Piron, grounded in the
@@ -30,7 +31,8 @@ async function main() {
   }
 
   const ledger = new BudgetLedger();
-  const draft = await draftFundraisingCopy({ funder, archetype, ask }, ledger);
+  const funderContext = await researchFunder(funder, ledger);
+  const draft = await draftFundraisingCopy({ funder, archetype, ask, funderContext }, ledger);
 
   const opp = await prisma.fundingOpportunity.create({
     data: { name: `${funder} — ${ask}`, funder, kind: KIND_BY_ARCHETYPE[archetype], status: "drafting" },

@@ -8,6 +8,7 @@ import { buildApplication } from "../../fundraising/application-builder";
 import { designDeck } from "../../fundraising/deck";
 import { adviseTreasury, formatAdvisory, type AdvisoryTopic } from "../../advisory/advisory";
 import { discoverAndStore } from "../../fundraising/discovery";
+import { researchFunder } from "../../fundraising/funder-research";
 import { transcribeScreenshots } from "../../fundraising/vision";
 import { extractPdfTextFromBase64, extractPdfTextFromUrl } from "../../fundraising/pdf";
 import type { FunderArchetype } from "../../fundraising/storyteller";
@@ -47,6 +48,20 @@ fundraising.post("/opportunities", async (c) => {
     },
   });
   return c.json(opp, 201);
+});
+
+// Research a funder (thesis, focus, notable investments) to tailor pitches/apps.
+fundraising.post("/funder-research", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const funder = String(b.funder ?? "").trim();
+  if (!funder) return c.json({ error: "funder is required" }, 400);
+  try {
+    const profile = await researchFunder(funder);
+    return c.json({ funder, profile });
+  } catch (err) {
+    logger.error({ funder, err: String(err) }, "api.funder-research.fail");
+    return c.json({ error: String(err) }, 502);
+  }
 });
 
 // Auto-scout funding opportunities for Piron → adds `scouted` opportunities.
@@ -117,7 +132,8 @@ fundraising.post("/opportunities/:id/application", async (c) => {
   if (fields.length === 0) return c.json({ error: "no fields — run /intake first" }, 400);
 
   try {
-    const built = await buildApplication({ funder: opp.funder, archetype, fields, priorities: opp.priorities ?? undefined });
+    const funderContext = await researchFunder(opp.funder);
+    const built = await buildApplication({ funder: opp.funder, archetype, fields, priorities: opp.priorities ?? undefined, funderContext });
     const app = await prisma.fundingApplication.create({
       data: { opportunityId: id, archetype, content: built.content, answers: built.answers as never, status: "in_review" },
     });

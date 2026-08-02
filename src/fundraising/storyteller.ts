@@ -29,6 +29,8 @@ export interface DraftRequest {
   ask: string;
   /** Optional length limit, e.g. "150 words", "500 characters". */
   limit?: string;
+  /** Optional funder profile (from funder-research) to tailor the copy. */
+  funderContext?: string;
 }
 
 export interface Draft {
@@ -52,6 +54,7 @@ export async function draftFundraisingCopy(req: DraftRequest, ledger = new Budge
     prompt:
       `Funder: ${req.funder}\nAngle: ${ARCHETYPE_ANGLE[req.archetype]}\n` +
       (req.limit ? `Limit: ${req.limit}\n` : "") +
+      (req.funderContext ? `\n--- Funder profile (tailor to this) ---\n${req.funderContext}\n` : "") +
       `\nWrite: ${req.ask}\n\n--- Piron knowledgebase (ground truth) ---\n${context}`,
   });
   return { text, messaging: checkMessaging(text), ledger };

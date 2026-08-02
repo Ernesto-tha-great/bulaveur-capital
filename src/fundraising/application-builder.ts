@@ -30,6 +30,8 @@ export interface BuildRequest {
   archetype: FunderArchetype;
   fields: FormField[];
   priorities?: string;
+  /** Optional funder profile (from funder-research) to tailor the answers. */
+  funderContext?: string;
 }
 
 export async function buildApplication(req: BuildRequest, ledger = new BudgetLedger()): Promise<BuiltApplication> {
@@ -48,6 +50,7 @@ export async function buildApplication(req: BuildRequest, ledger = new BudgetLed
       prompt:
         `Funder: ${req.funder}\nAngle: ${ARCHETYPE_ANGLE[req.archetype]}\n` +
         (req.priorities ? `Funder priorities: ${req.priorities}\n` : "") +
+        (req.funderContext ? `\n--- Funder profile (tailor to this) ---\n${req.funderContext}\n` : "") +
         `\nField: ${field.label}${field.limit ? ` (limit: ${field.limit})` : ""}` +
         `${field.hint ? `\nWhat they want: ${field.hint}` : ""}\n\n--- Piron knowledgebase (ground truth) ---\n${context}`,
     });
