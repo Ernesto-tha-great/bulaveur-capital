@@ -5,10 +5,11 @@ import { useApi } from "@/components/hooks";
 
 export default function Dashboard() {
   const { data, loading, error, reload } = useApi(() => api.overview());
-  const desks = [
-    { label: "Fixed-income research", desc: "Market desks across LatAm, Africa, MENA, Asia, and EM Europe.", href: "/research", key: "notes", index: "01" },
-    { label: "Treasury advisory", desc: "Reserve strategy and allocation guidance for Piron Finance.", href: "/advisory", key: "advisory", index: "02" },
-    { label: "Fundraising", desc: "Funder discovery, tailored applications, and investor materials.", href: "/fundraising", key: "opportunities", index: "03" },
+  const pillars = [
+    { label: "Research desks", desc: "Fixed-income (per region) and equity (per name) deep-dives — full cited reports.", href: "/research", key: "reports", index: "01" },
+    { label: "Deep research", desc: "Any company, industry, or topic → a full, cited report with a postable teaser.", href: "/deep-research", key: "reports", index: "02" },
+    { label: "Portfolio", desc: "Playbook-compliant allocation plans across Piron's pools, as its portfolio manager.", href: "/portfolio", key: "plans", index: "03" },
+    { label: "Fundraising", desc: "Funder research, tailored applications, and bespoke investor decks.", href: "/fundraising", key: "opportunities", index: "04" },
   ];
 
   return (
@@ -16,7 +17,7 @@ export default function Dashboard() {
       <div className="page-head">
         <span className="eyebrow">Operating overview</span>
         <h1>Capital intelligence, in one place.</h1>
-        <p>Research, treasury decisions, and fundraising execution for Piron Finance.</p>
+        <p>Research, portfolio decisions, and fundraising execution for Piron Finance.</p>
       </div>
 
       {error && (
@@ -38,29 +39,29 @@ export default function Dashboard() {
           <span className="as-of">Live</span>
         </div>
         <div className="metric-grid">
-          <Stat label="Markets" value={loading ? "…" : data?.markets} />
-          <Stat label="Research notes" value={loading ? "…" : data?.counts?.notes} />
-          <Stat label="Recommendations" value={loading ? "…" : data?.counts?.recommendations} />
+          <Stat label="Reports" value={loading ? "…" : data?.counts?.reports} />
+          <Stat label="Allocation plans" value={loading ? "…" : data?.counts?.plans} />
           <Stat label="Opportunities" value={loading ? "…" : data?.counts?.opportunities} />
+          <Stat label="Markets" value={loading ? "…" : data?.markets} />
         </div>
       </section>
 
-      <section className="section" aria-labelledby="desks-title">
+      <section className="section" aria-labelledby="pillars-title">
         <div className="section-head">
           <div>
-            <h2 id="desks-title">Operating desks</h2>
-            <p>Move from market signal to an actionable internal output.</p>
+            <h2 id="pillars-title">The desks</h2>
+            <p>Four operating pillars — from market signal to an actionable output.</p>
           </div>
         </div>
         <div className="service-list">
-          {desks.map((desk) => (
-            <Link key={desk.href} href={desk.href} className="service-row">
-              <span className="service-index">{desk.index}</span>
+          {pillars.map((p) => (
+            <Link key={p.href} href={p.href} className="service-row">
+              <span className="service-index">{p.index}</span>
               <span className="service-copy">
-                <strong>{desk.label}</strong>
-                <span>{desk.desc}</span>
+                <strong>{p.label}</strong>
+                <span>{p.desc}</span>
               </span>
-              <span className="service-count">{loading ? "…" : data?.counts?.[desk.key] ?? 0}</span>
+              <span className="service-count">{loading ? "…" : data?.counts?.[p.key] ?? 0}</span>
               <span className="service-arrow" aria-hidden="true">→</span>
             </Link>
           ))}

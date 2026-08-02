@@ -20,6 +20,7 @@ export default function OpportunityDetail() {
   const [archetype, setArchetype] = useState("ecosystem_grant");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [funderProfile, setFunderProfile] = useState<string | null>(null);
 
   async function run(action: string, fn: () => Promise<unknown>) {
     setBusy(action);
@@ -30,6 +31,19 @@ export default function OpportunityDetail() {
       setMsg(`${action} done.`);
     } catch (e) {
       setMsg(`${action} error: ${(e as Error).message}`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function researchFunder(funder: string) {
+    setBusy("Funder research");
+    setMsg(null);
+    try {
+      const r = await api.funderResearch(funder);
+      setFunderProfile(r.profile || "No public profile found for this funder.");
+    } catch (e) {
+      setMsg(`Funder research error: ${(e as Error).message}`);
     } finally {
       setBusy(null);
     }
@@ -68,6 +82,24 @@ export default function OpportunityDetail() {
         )}
       </div>
       {msg && <p className={msg.includes("error") ? "err" : "ok"}>{msg}</p>}
+
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="row between">
+          <h3>Funder intel</h3>
+          <button
+            className="btn ghost small"
+            disabled={!!busy || !o?.funder}
+            onClick={() => o?.funder && researchFunder(o.funder)}
+          >
+            {busy === "Funder research" ? "Researching…" : funderProfile ? "Refresh" : "Research funder"}
+          </button>
+        </div>
+        <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+          A live profile of {o?.funder} from free sources. The application builder folds this in automatically — this is
+          just so you can see and sanity-check the angle.
+        </p>
+        {funderProfile && <p className="pre" style={{ marginTop: 10 }}>{funderProfile}</p>}
+      </div>
 
       <div className="card">
         <h3>1 · Intake the form</h3>
