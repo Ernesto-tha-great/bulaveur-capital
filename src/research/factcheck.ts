@@ -32,6 +32,7 @@ export async function factCheck(body: string, findingsCorpus: string, ledger: Bu
       task: { capability: "reasoning", complexity: "high", label: "factcheck" },
       schema: FactCheckSchema,
       ledger,
+      timeoutMs: 180_000, // reads the full report + findings
       system:
         "You are a fact-checker for a hedge-fund research report that a trading desk will act on. Extract the most check-worthy factual " +
         "claims from the report — especially superlatives and rankings ('largest', 'first', 'only', 'leading', 'fastest-growing'), " +

@@ -23,6 +23,9 @@ export async function synthesize(
   const { text } = await routedGenerateText({
     task: { capability: "draft", complexity: "high", label: "synthesize" },
     ledger,
+    maxOutputTokens: 9000, // ~5000-word report needs headroom
+    timeoutMs: 300_000, // full report generation runs well past the 120s default
+
     system:
       `You are a senior hedge-fund analyst writing a ${profile.label} for an investment committee and a trading desk that will ACT on it.\n\n` +
       `GROUNDING (critical): Base every fact, figure, rate and ranking ONLY on the FINDINGS below. Do NOT state facts from memory or general knowledge. ` +
