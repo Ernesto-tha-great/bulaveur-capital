@@ -10,6 +10,8 @@ import { draftTweet } from "../../agents/tweet";
 import { noteToMarkdown, noteToDocx, slugify } from "../../lib/export";
 import { deepResearch } from "../../research/engine";
 import { storeResearchReport } from "../../research/store";
+import { runEquityDeepDive, runSovereignDeepDive } from "../../desks/desk";
+import { EQUITY_WATCHLIST, FI_REGIONS } from "../../desks/registry";
 import { missions } from "../../missions/index";
 import { makeQueue } from "../../core/queue/queue";
 
@@ -219,6 +221,26 @@ platform.get("/research/reports/:id/export", async (c) => {
       "Content-Disposition": `attachment; filename="${filename}"`,
     },
   });
+});
+
+// ── Research desks (engine-backed deep-dives) ─────────────────────────
+platform.get("/desks", (c) => c.json({ equity: EQUITY_WATCHLIST, fixedIncome: FI_REGIONS }));
+
+platform.post("/desks/run", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const kind = b.kind;
+  const subject = String(b.subject ?? "").trim();
+  if (!subject || (kind !== "equity" && kind !== "fixed_income")) {
+    return c.json({ error: "kind (equity|fixed_income) and subject are required" }, 400);
+  }
+  try {
+    const report =
+      kind === "equity" ? await runEquityDeepDive(subject, b.region) : await runSovereignDeepDive(subject, b.region);
+    return c.json(report, 201);
+  } catch (err) {
+    logger.error({ err: String(err) }, "api.desks.run.fail");
+    return c.json({ error: String(err) }, 502);
+  }
 });
 
 // ── Missions (autonomy) ───────────────────────────────────────────────

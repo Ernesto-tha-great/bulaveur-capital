@@ -25,6 +25,7 @@
     "discover": "tsx src/scripts/discover.ts",
     "sources": "tsx src/scripts/sources.ts",
     "research": "tsx src/scripts/research.ts",
+    "desks": "tsx src/scripts/desks.ts",
     "equity": "tsx src/scripts/equity.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

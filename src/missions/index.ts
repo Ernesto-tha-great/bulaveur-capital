@@ -12,6 +12,7 @@ import { draftTweet } from "../agents/tweet";
 import { extractAndStoreRecommendations } from "../agents/recommendations";
 import { syncMarketData } from "../tools/data/fred";
 import { discoverAndStore } from "../fundraising/discovery";
+import { sweepEquityDesk, sweepFixedIncomeDesk } from "../desks/desk";
 import { recordMissionRun } from "../lib/run";
 import { DISCLAIMER } from "../lib/export";
 
@@ -137,9 +138,32 @@ const opportunityDiscovery: Mission = {
     }),
 };
 
+// ── Research desks (engine-backed deep-dives) ─────────────────────────
+const equityDesk: Mission = {
+  name: "equity-desk",
+  cron: "0 6 * * 1", // Mondays 06:00 UTC
+  description: "Weekly equity deep-dives across the watchlist (full reports).",
+  run: () =>
+    recordMissionRun("equity-desk", async () => {
+      await sweepEquityDesk();
+    }),
+};
+
+const fixedIncomeDesk: Mission = {
+  name: "fixed-income-desk",
+  cron: "0 7 * * 1", // Mondays 07:00 UTC
+  description: "Weekly sovereign/credit deep-dives across FI regions (full reports).",
+  run: () =>
+    recordMissionRun("fixed-income-desk", async () => {
+      await sweepFixedIncomeDesk();
+    }),
+};
+
 export const missions = new MissionRegistry().register(
   morningBrief,
   opportunityScan,
   weeklyCreditNote,
   opportunityDiscovery,
+  equityDesk,
+  fixedIncomeDesk,
 );
