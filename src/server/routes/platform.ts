@@ -25,18 +25,20 @@ export const platform = new Hono();
 
 // ── Overview (dashboard counts) ───────────────────────────────────────
 platform.get("/overview", async (c) => {
-  const [opportunities, applications, decks, notes, recommendations, advisory] = await Promise.all([
+  const [opportunities, applications, decks, notes, recommendations, advisory, reports, plans] = await Promise.all([
     prisma.fundingOpportunity.count(),
     prisma.fundingApplication.count(),
     prisma.deck.count(),
     prisma.researchNote.count(),
     prisma.recommendation.count(),
     prisma.advisoryNote.count(),
+    prisma.researchReport.count(),
+    prisma.allocationPlan.count(),
   ]);
   return c.json({
     service: "bulaveur-capital",
     markets: allMarkets().length,
-    counts: { opportunities, applications, decks, notes, recommendations, advisory },
+    counts: { opportunities, applications, decks, notes, recommendations, advisory, reports, plans },
   });
 });
 

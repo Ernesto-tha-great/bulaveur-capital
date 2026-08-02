@@ -1,137 +1,118 @@
 "use client";
 import { useState } from "react";
-import { api, type ResearchNote } from "@/lib/api";
-import { useApi } from "@/components/hooks";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api, type ResearchReport } from "@/lib/api";
+import { useApi, useMutation } from "@/components/hooks";
+import { Running } from "@/components/Running";
 
 export default function Research() {
-  const markets = useApi(() => api.markets());
-  const notes = useApi(() => api.notes());
-  const [market, setMarket] = useState("BR");
-  const [ticker, setTicker] = useState("AAPL");
-  const [running, setRunning] = useState<null | "desk" | "equity">(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const router = useRouter();
+  const desks = useApi(() => api.desks());
+  const reports = useApi(() => api.reports());
+  const { pending, error, run } = useMutation();
 
-  async function runDesk() {
-    setRunning("desk");
-    setMsg(null);
-    try {
-      const r = await api.runDesk(market);
-      setMsg(`Desk ran: ${r.note.title}`);
-      notes.reload();
-    } catch (e) {
-      setMsg(`Error: ${(e as Error).message}`);
-    } finally {
-      setRunning(null);
-    }
+  const [fi, setFi] = useState(0); // index into fixedIncome
+  const [equity, setEquity] = useState("Apple Inc.");
+
+  const universe = desks.data;
+  const coverage = (reports.data ?? []).filter((r) => r.kind === "equity" || r.kind === "fixed_income");
+
+  async function runFi() {
+    const region = universe?.fixedIncome[fi];
+    if (!region) return;
+    const r = await run("fi", () => api.runDeskDeepDive("fixed_income", region.subject, region.region));
+    if (r) router.push(`/research/${r.id}`);
   }
-
   async function runEquity() {
-    setRunning("equity");
-    setMsg(null);
-    try {
-      const r = await api.runEquity(ticker);
-      setMsg(`Equity desk ran: ${r.note.title}`);
-      notes.reload();
-    } catch (e) {
-      setMsg(`Error: ${(e as Error).message}`);
-    } finally {
-      setRunning(null);
-    }
+    const pick = universe?.equity.find((e) => e.name === equity);
+    const r = await run("equity", () => api.runDeskDeepDive("equity", equity, pick?.region));
+    if (r) router.push(`/research/${r.id}`);
   }
 
   return (
-    <div>
+    <div className="page-stack">
       <div className="page-head">
-        <h1>Research</h1>
-        <p>Global markets across two desks: emerging-markets fixed income (per market — govvies, T-bills, commercial paper, trade finance) and global equities. Every idea is grounded in real data, ranked by actionable × shareable, and carries a cross-asset read-through.</p>
+        <span className="eyebrow">Research desks</span>
+        <h1>Two desks. Full reports.</h1>
+        <p>
+          The fixed-income desk runs per-region sovereign &amp; credit deep-dives; the equity desk runs per-name
+          deep-dives. Each is a full, cited report from the deep-research engine — grounded in free public sources,
+          ready to read or publish.
+        </p>
       </div>
+
+      {error && <div className="notice notice-error" role="alert"><div><strong>Run failed</strong><span>{error}</span></div></div>}
 
       <div className="grid cols-2">
         <div className="card">
-          <h3>Fixed-income desk (EM)</h3>
-          <label>Market</label>
-          <select value={market} onChange={(e) => setMarket(e.target.value)}>
-            {markets.data?.map((m) => (
-              <option key={m.code} value={m.code}>
-                {m.name} ({m.region})
-              </option>
+          <h3>Fixed-income desk</h3>
+          <label>Region</label>
+          <select value={fi} onChange={(e) => setFi(Number(e.target.value))} disabled={!!pending}>
+            {universe?.fixedIncome.map((r, i) => (
+              <option key={r.region} value={i}>{r.name}</option>
             ))}
           </select>
           <div style={{ marginTop: 12 }}>
-            <button className="btn" disabled={running !== null} onClick={runDesk}>
-              {running === "desk" ? "Running desk…" : "Run desk"}
+            <button className="btn" disabled={!!pending || !universe} onClick={runFi}>
+              {pending === "fi" ? "Running desk…" : "Run fixed-income deep-dive"}
             </button>
           </div>
-          <small>Grounded in FRED EM spreads + World Bank + local central-bank data.</small>
+          <small>Sovereign debt, macro, rates, FX &amp; credit — grounded in macro, filings, news and reference sources.</small>
         </div>
 
         <div className="card">
-          <h3>Equity desk (global)</h3>
-          <label>Ticker (US-listed)</label>
-          <input value={ticker} onChange={(e) => setTicker(e.target.value.toUpperCase())} placeholder="AAPL" />
+          <h3>Equity desk</h3>
+          <label>Company</label>
+          <input
+            value={equity}
+            onChange={(e) => setEquity(e.target.value)}
+            placeholder="Apple Inc. / Geregu Power Plc"
+            disabled={!!pending}
+            list="equity-watchlist"
+          />
+          <datalist id="equity-watchlist">
+            {universe?.equity.map((e) => <option key={e.name} value={e.name} />)}
+          </datalist>
           <div style={{ marginTop: 12 }}>
-            <button className="btn" disabled={running !== null || !ticker} onClick={runEquity}>
-              {running === "equity" ? "Analyzing…" : "Run equity desk"}
+            <button className="btn" disabled={!!pending || !equity.trim()} onClick={runEquity}>
+              {pending === "equity" ? "Analyzing…" : "Run equity deep-dive"}
             </button>
           </div>
-          <small>Grounded in SEC filed fundamentals; each idea includes a cross-asset read-through.</small>
+          <small>Any listed name — the watchlist auto-suggests, or type your own. Fundamentals, filings and market context.</small>
         </div>
       </div>
-      {msg && <p className={msg.startsWith("Error") ? "err" : "ok"} style={{ marginTop: 12 }}>{msg}</p>}
-      <small className="muted">Both need the backend running with model keys (analysis on the cheap T1 tier).</small>
 
-      <div className="divider" />
-      <h2>Recent research notes</h2>
-      {notes.loading && <p className="spinner">Loading…</p>}
-      {notes.error && <p className="err">{notes.error}</p>}
-      {notes.data?.length === 0 && <p className="muted">No notes yet — run a desk above.</p>}
-      {notes.data?.map((n) => (
-        <NoteCard key={n.id} note={n} />
-      ))}
+      {pending && <Running label={pending === "fi" ? "Fixed-income deep-dive running" : "Equity deep-dive running"} />}
+
+      <section className="section">
+        <div className="section-head">
+          <div>
+            <h2>Coverage reports</h2>
+            <p>Every desk deep-dive, newest first.</p>
+          </div>
+          {coverage.length > 0 && <span className="muted" style={{ fontSize: 12 }}>{coverage.length} report{coverage.length === 1 ? "" : "s"}</span>}
+        </div>
+        <div className="service-list">
+          {reports.loading && <p className="spinner" style={{ padding: 14 }}>Loading…</p>}
+          {!reports.loading && coverage.length === 0 && <p className="muted" style={{ padding: 14 }}>No reports yet — run a desk above.</p>}
+          {coverage.map((r) => <ReportRow key={r.id} r={r} />)}
+        </div>
+      </section>
     </div>
   );
 }
 
-function NoteCard({ note }: { note: ResearchNote }) {
-  const [copied, setCopied] = useState(false);
-  async function copyTweet() {
-    if (!note.draftTweet) return;
-    await navigator.clipboard.writeText(note.draftTweet);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
+function ReportRow({ r }: { r: ResearchReport }) {
   return (
-    <div className="card" style={{ marginBottom: 12 }}>
-      <div className="row between">
-        <h3>{note.title}</h3>
-        <span className="badge">{note.status}</span>
+    <Link href={`/research/${r.id}`} className="report-item">
+      <h3>{r.title}</h3>
+      <div className="report-meta">
+        <span className="badge">{r.kind === "fixed_income" ? "fixed income" : r.kind}</span>
+        {r.region && <span>· {r.region}</span>}
+        <span>· {new Date(r.createdAt).toLocaleDateString()}</span>
+        <span>· {r.status}</span>
       </div>
-      <p className="pre">
-        {note.body.slice(0, 700)}
-        {note.body.length > 700 ? "…" : ""}
-      </p>
-      {note.recommendations && note.recommendations.length > 0 && (
-        <div className="tag-row">
-          {note.recommendations.map((r) => (
-            <span key={r.id} className="badge blue">
-              {r.action.toUpperCase()} · conv {r.conviction} · act {r.actionability} · shr {r.shareability}
-            </span>
-          ))}
-        </div>
-      )}
-      {note.draftTweet && (
-        <div style={{ marginTop: 12 }}>
-          <div className="stat-label">Draft tweet (copy &amp; post manually)</div>
-          <div className="pre" style={{ marginTop: 4 }}>{note.draftTweet}</div>
-        </div>
-      )}
-      <div className="row" style={{ marginTop: 12, gap: 8 }}>
-        {note.draftTweet && (
-          <button className="btn small" onClick={copyTweet}>{copied ? "Copied ✓" : "Copy tweet"}</button>
-        )}
-        <a className="btn ghost small" href={api.exportUrl(note.id, "md")}>Download .md</a>
-        <a className="btn ghost small" href={api.exportUrl(note.id, "docx")}>Download .docx</a>
-      </div>
-    </div>
+    </Link>
   );
 }

@@ -130,6 +130,73 @@ export interface Mission {
   description?: string;
 }
 
+export const REPORT_PROFILES = ["deep_research", "equity", "fixed_income", "sector"] as const;
+export type ReportProfile = (typeof REPORT_PROFILES)[number];
+
+export interface Finding {
+  id: string;
+  objective: string;
+  claim: string;
+  value?: string | null;
+  sourceUrl: string;
+  sourceTitle?: string | null;
+  sourceClass?: string | null;
+}
+export interface ResearchReport {
+  id: string;
+  kind: ReportProfile;
+  subject: string;
+  region?: string | null;
+  profile: string;
+  title: string;
+  executiveSummary?: string | null;
+  bodyMarkdown: string;
+  teaser?: string | null;
+  tweet?: string | null;
+  status: string;
+  costUsd: number;
+  createdAt: string;
+  findings?: Finding[];
+}
+export interface PoolTarget {
+  sleeve: string;
+  targetPct: number;
+  rationale: string;
+}
+export interface PoolPlan {
+  pool: "Stable Yield" | "Locked" | "Single Asset";
+  investableSummary: string;
+  reserveTargetPct: number;
+  targets: PoolTarget[];
+  actions: string[];
+  risks: string[];
+}
+export interface AllocationPlan {
+  id: string;
+  asOf: string;
+  summary: string;
+  pools: PoolPlan[];
+  crossPortfolioNotes?: string | null;
+  poolState?: string | null;
+  status: string;
+  costUsd: number;
+  createdAt: string;
+}
+export interface EquityName {
+  name: string;
+  ticker?: string;
+  region?: string;
+}
+export interface FiRegion {
+  name: string;
+  subject: string;
+  region: string;
+}
+export interface DeskUniverse {
+  equity: EquityName[];
+  fixedIncome: FiRegion[];
+}
+
 export const api = {
   overview: () => req<Overview>("/api/overview"),
   markets: () => req<Market[]>("/api/markets"),
@@ -141,6 +208,35 @@ export const api = {
   exportUrl: (id: string, format: "md" | "docx") => `${BASE}/api/research/notes/${id}/export?format=${format}`,
   missions: () => req<Mission[]>("/api/missions"),
   runMission: (name: string) => req<{ queued: string }>(`/api/missions/${name}/run`, { method: "POST" }),
+
+  // ── Deep-research engine (full cited reports) ───────────────────────
+  reports: (kind?: ReportProfile) =>
+    req<ResearchReport[]>(`/api/research/reports${kind ? `?kind=${kind}` : ""}`),
+  report: (id: string) => req<ResearchReport>(`/api/research/reports/${id}`),
+  runDeep: (subject: string, profile: ReportProfile = "deep_research", region?: string) =>
+    req<{ report: ResearchReport; findings: number; flags: string[] }>("/api/research/deep", {
+      method: "POST",
+      body: JSON.stringify({ subject, profile, region }),
+    }),
+  reportExportUrl: (id: string, format: "md" | "docx") =>
+    `${BASE}/api/research/reports/${id}/export?format=${format}`,
+
+  // ── Research desks (engine-backed deep-dives) ───────────────────────
+  desks: () => req<DeskUniverse>("/api/desks"),
+  runDeskDeepDive: (kind: "equity" | "fixed_income", subject: string, region?: string) =>
+    req<ResearchReport>("/api/desks/run", { method: "POST", body: JSON.stringify({ kind, subject, region }) }),
+
+  // ── Portfolio manager (allocation plans) ────────────────────────────
+  plans: () => req<AllocationPlan[]>("/api/advisory/plans"),
+  planAllocate: (snapshot?: string) =>
+    req<AllocationPlan>("/api/advisory/plan", { method: "POST", body: JSON.stringify({ snapshot }) }),
+
+  // ── Fundraising: funder research ────────────────────────────────────
+  funderResearch: (funder: string) =>
+    req<{ funder: string; profile: string }>("/api/fundraising/funder-research", {
+      method: "POST",
+      body: JSON.stringify({ funder }),
+    }),
 
   opportunities: () => req<Opportunity[]>("/api/opportunities"),
   opportunity: (id: string) => req<Opportunity>(`/api/opportunities/${id}`),
