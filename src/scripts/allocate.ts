@@ -11,18 +11,18 @@ import { logger } from "../core/logger";
  */
 async function main() {
   const snapshot = process.argv.slice(2).join(" ") || undefined;
-  const { plan, poolStateText, costUsd } = await adviseAllocation(snapshot);
+  const { plan, poolStateText, researchSubjects, costUsd } = await adviseAllocation(snapshot);
   const rec = await prisma.allocationPlan.create({
     data: {
-      summary: plan.summary,
-      pools: plan.pools as never,
+      summary: plan.thesis,
+      pools: plan as never,
       crossPortfolioNotes: plan.crossPortfolioNotes,
-      poolState: poolStateText.slice(0, 4000),
+      poolState: `Grounded in research: ${researchSubjects.join(", ") || "none"}\n\n${poolStateText}`.slice(0, 4000),
       costUsd,
       status: "draft",
     },
   });
-  logger.info({ plan: rec.id, pools: plan.pools.length, costUsd: costUsd.toFixed(4) }, "allocate.done");
+  logger.info({ plan: rec.id, products: plan.products.length, grounded: researchSubjects.length, costUsd: costUsd.toFixed(4) }, "allocate.done");
   // eslint-disable-next-line no-console
   console.log("\n" + formatAllocationPlan(plan));
   process.exit(0);

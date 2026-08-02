@@ -13,6 +13,7 @@ import { extractAndStoreRecommendations } from "../agents/recommendations";
 import { syncMarketData } from "../tools/data/fred";
 import { discoverAndStore } from "../fundraising/discovery";
 import { sweepEquityDesk, sweepFixedIncomeDesk } from "../desks/desk";
+import { adviseAllocation } from "../advisory/pm";
 import { recordMissionRun } from "../lib/run";
 import { DISCLAIMER } from "../lib/export";
 
@@ -138,24 +139,50 @@ const opportunityDiscovery: Mission = {
     }),
 };
 
-// ── Research desks (engine-backed deep-dives) ─────────────────────────
-const equityDesk: Mission = {
-  name: "equity-desk",
-  cron: "0 6 * * 1", // Mondays 06:00 UTC
-  description: "Weekly equity deep-dives across the watchlist (full reports).",
+// ── Research desks (engine-backed deep-dives) — autonomous coverage ────
+// The desks sweep the whole coverage universe on their own; the console's manual
+// trigger is the exception, not the rule. They run independently of each other.
+const fixedIncomeDesk: Mission = {
+  name: "fixed-income-desk",
+  cron: "0 5,17 * * *", // twice daily (05:00 & 17:00 UTC) — the money engine feeding the PM
+  description: "Sweep sovereign & money-market deep-dives across every FI region (full reports).",
   run: () =>
-    recordMissionRun("equity-desk", async () => {
-      await sweepEquityDesk();
+    recordMissionRun("fixed-income-desk", async () => {
+      const reports = await sweepFixedIncomeDesk();
+      logger.info({ reports: reports.length }, "fixed-income-desk.sweep");
     }),
 };
 
-const fixedIncomeDesk: Mission = {
-  name: "fixed-income-desk",
-  cron: "0 7 * * 1", // Mondays 07:00 UTC
-  description: "Weekly sovereign/credit deep-dives across FI regions (full reports).",
+const equityDesk: Mission = {
+  name: "equity-desk",
+  cron: "0 6 * * *", // daily 06:00 UTC
+  description: "Sweep equity deep-dives across the global watchlist (full reports).",
   run: () =>
-    recordMissionRun("fixed-income-desk", async () => {
-      await sweepFixedIncomeDesk();
+    recordMissionRun("equity-desk", async () => {
+      const reports = await sweepEquityDesk();
+      logger.info({ reports: reports.length }, "equity-desk.sweep");
+    }),
+};
+
+// ── Portfolio manager — rebuild Piron's book from the fresh research ───
+const portfolioManager: Mission = {
+  name: "portfolio-manager",
+  cron: "0 8 * * *", // daily 08:00 UTC, after the morning FI sweep
+  description: "Rebuild Piron's instrument-level allocation from the latest research + market backdrop.",
+  run: () =>
+    recordMissionRun("portfolio-manager", async () => {
+      const { plan, poolStateText, researchSubjects, costUsd } = await adviseAllocation();
+      await prisma.allocationPlan.create({
+        data: {
+          summary: plan.thesis,
+          pools: plan as never,
+          crossPortfolioNotes: plan.crossPortfolioNotes,
+          poolState: `Grounded in research: ${researchSubjects.join(", ") || "none"}\n\n${poolStateText}`.slice(0, 4000),
+          costUsd,
+          status: "draft",
+        },
+      });
+      logger.info({ products: plan.products.length, grounded: researchSubjects.length, costUsd: costUsd.toFixed(4) }, "portfolio-manager.stored");
     }),
 };
 
@@ -164,6 +191,7 @@ export const missions = new MissionRegistry().register(
   opportunityScan,
   weeklyCreditNote,
   opportunityDiscovery,
-  equityDesk,
   fixedIncomeDesk,
+  equityDesk,
+  portfolioManager,
 );
