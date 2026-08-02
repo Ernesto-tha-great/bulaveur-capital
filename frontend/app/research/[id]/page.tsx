@@ -1,15 +1,26 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api, type Finding } from "@/lib/api";
 import { useApi } from "@/components/hooks";
-import { Markdown } from "@/components/Markdown";
+import { Markdown, extractToc, stripLeadingH1 } from "@/components/Markdown";
+
+const KIND_LABEL: Record<string, string> = {
+  equity: "Equity deep-dive",
+  fixed_income: "Fixed-income deep-dive",
+  sector: "Sector report",
+  deep_research: "Deep research",
+};
 
 export default function ReportReader() {
   const { id } = useParams<{ id: string }>();
   const { data: r, loading, error } = useApi(() => api.report(id), [id]);
   const [copied, setCopied] = useState(false);
+
+  const body = useMemo(() => (r ? stripLeadingH1(r.bodyMarkdown) : ""), [r]);
+  const toc = useMemo(() => extractToc(body), [body]);
+  const active = useScrollSpy(toc.map((t) => t.id));
 
   if (loading) return <p className="spinner">Loading report…</p>;
   if (error) return <p className="err">{error}</p>;
@@ -26,43 +37,64 @@ export default function ReportReader() {
   }
 
   return (
-    <div>
-      <div className="page-head">
-        <Link href={back} className="muted">← {backLabel}</Link>
-        <h1 style={{ marginTop: 8 }}>{r.title}</h1>
+    <article className="reader">
+      <Link href={back} className="muted reader-back">← {backLabel}</Link>
+
+      <header className="reader-header">
+        <span className="eyebrow">{KIND_LABEL[r.kind] ?? r.kind}</span>
+        <h1>{r.title}</h1>
         <div className="report-meta">
           <span><b>Subject</b> {r.subject}</span>
           {r.region && <span><b>Region</b> {r.region}</span>}
-          <span><b>Profile</b> {r.profile.replace("_", " ")}</span>
           <span><b>Date</b> {new Date(r.createdAt).toLocaleDateString()}</span>
           <span><b>Cost</b> ${r.costUsd.toFixed(3)}</span>
           <span className="badge">{r.status}</span>
         </div>
+        {r.teaser && <p className="lead">{r.teaser}</p>}
+        <div className="copy-row">
+          {r.tweet && <button className="btn small" onClick={copyTweet}>{copied ? "Copied ✓" : "Copy teaser tweet"}</button>}
+          <a className="btn ghost small" href={api.reportExportUrl(r.id, "md")}>Download .md</a>
+          <a className="btn ghost small" href={api.reportExportUrl(r.id, "docx")}>Download .docx</a>
+        </div>
+      </header>
+
+      <div className="reader-body">
+        <div className="reader-main">
+          <Markdown>{body}</Markdown>
+
+          {r.findings && r.findings.length > 0 && (
+            <section id="research-trail">
+              <div className="divider" />
+              <h2>Research trail</h2>
+              <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
+                {r.findings.length} evidence points this report is grounded in.
+              </p>
+              {r.findings.map((f) => <FindingRow key={f.id} f={f} />)}
+            </section>
+          )}
+        </div>
+
+        {toc.length > 1 && (
+          <aside className="toc" aria-label="On this page">
+            <div className="toc-title">On this page</div>
+            <nav>
+              {toc.map((t) => (
+                <a
+                  key={t.id}
+                  href={`#${t.id}`}
+                  className={`${t.depth === 3 ? "d3" : ""} ${active === t.id ? "on" : ""}`.trim()}
+                >
+                  {t.text}
+                </a>
+              ))}
+              {r.findings && r.findings.length > 0 && (
+                <a href="#research-trail" className={active === "research-trail" ? "on" : ""}>Research trail</a>
+              )}
+            </nav>
+          </aside>
+        )}
       </div>
-
-      {r.teaser && <p className="teaser">{r.teaser}</p>}
-
-      <div className="copy-row">
-        {r.tweet && <button className="btn small" onClick={copyTweet}>{copied ? "Copied ✓" : "Copy teaser tweet"}</button>}
-        <a className="btn ghost small" href={api.reportExportUrl(r.id, "md")}>Download .md</a>
-        <a className="btn ghost small" href={api.reportExportUrl(r.id, "docx")}>Download .docx</a>
-      </div>
-
-      <Markdown>{r.bodyMarkdown}</Markdown>
-
-      {r.findings && r.findings.length > 0 && (
-        <>
-          <div className="divider" />
-          <h2>Research trail</h2>
-          <p className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
-            {r.findings.length} evidence points the report is grounded in.
-          </p>
-          <div>
-            {r.findings.map((f) => <FindingRow key={f.id} f={f} />)}
-          </div>
-        </>
-      )}
-    </div>
+    </article>
   );
 }
 
@@ -79,4 +111,31 @@ function FindingRow({ f }: { f: Finding }) {
       </span>
     </div>
   );
+}
+
+/** Highlights the TOC entry for the section currently in view. */
+function useScrollSpy(ids: string[]): string | null {
+  const [active, setActive] = useState<string | null>(null);
+  const key = ids.join("|");
+  useEffect(() => {
+    const targets = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+    if (targets.length === 0) return;
+    const seen = new Map<string, number>();
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target.id, e.intersectionRatio);
+        let best: string | null = null;
+        let bestRatio = 0;
+        for (const [id, ratio] of seen) {
+          if (ratio > bestRatio) { bestRatio = ratio; best = id; }
+        }
+        if (best) setActive(best);
+      },
+      { rootMargin: "-72px 0px -60% 0px", threshold: [0, 0.25, 0.5, 1] },
+    );
+    targets.forEach((t) => obs.observe(t));
+    return () => obs.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return active;
 }
