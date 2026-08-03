@@ -2,7 +2,7 @@ import { deepResearch } from "../research/engine";
 import { storeResearchReport } from "../research/store";
 import { logger } from "../core/logger";
 import { mapLimitSettled } from "../lib/concurrency";
-import { EQUITY_WATCHLIST, FI_REGIONS } from "./registry";
+import { EQUITY_WATCHLIST, FI_REGIONS, FI_REGION_REPORTS, type FiRegionReport } from "./registry";
 
 /** How many deep-dives run at once within one desk sweep. */
 const SWEEP_CONCURRENCY = 3;
@@ -24,6 +24,23 @@ export async function runEquityDeepDive(name: string, region?: string) {
 export async function runSovereignDeepDive(subject: string, region?: string) {
   const result = await deepResearch(subject, "fixed_income");
   return storeResearchReport(result, region);
+}
+
+/** Regional FI alpha — one cross-country report ranking the best trades in a region. */
+export async function runRegionalFIAlpha(reg: FiRegionReport) {
+  const result = await deepResearch(reg.subject, "regional_fi", 2.5); // wider budget: many countries
+  return storeResearchReport(result, reg.name);
+}
+
+/** Sweep every region's alpha report in parallel (failure-tolerant). */
+export async function sweepRegionalFI(): Promise<DeskReportRef[]> {
+  const rows = await mapLimitSettled(FI_REGION_REPORTS, 2, async (reg): Promise<DeskReportRef> => {
+    const r = await runRegionalFIAlpha(reg);
+    return { id: r.id, title: r.title, subject: r.subject, region: r.region ?? undefined };
+  });
+  const done = rows.filter((r): r is DeskReportRef => r !== null);
+  logger.info({ reports: done.length, of: FI_REGION_REPORTS.length }, "regional-fi.sweep.done");
+  return done;
 }
 
 /**

@@ -12,7 +12,7 @@ import { draftTweet } from "../agents/tweet";
 import { extractAndStoreRecommendations } from "../agents/recommendations";
 import { syncMarketData } from "../tools/data/fred";
 import { discoverAndStore } from "../fundraising/discovery";
-import { sweepEquityDesk, sweepFixedIncomeDesk } from "../desks/desk";
+import { sweepEquityDesk, sweepFixedIncomeDesk, sweepRegionalFI } from "../desks/desk";
 import { adviseAllocation } from "../advisory/pm";
 import { recordMissionRun } from "../lib/run";
 import { DISCLAIMER } from "../lib/export";
@@ -164,6 +164,18 @@ const equityDesk: Mission = {
     }),
 };
 
+// ── Regional FI alpha — cross-country "what to buy" per region ─────────
+const regionalFIDesk: Mission = {
+  name: "regional-fi-desk",
+  cron: "30 4 * * *", // daily 04:30 UTC, ahead of the per-country sweep + PM
+  description: "Cross-country regional FI alpha reports (rank the best trades per region).",
+  run: () =>
+    recordMissionRun("regional-fi-desk", async () => {
+      const reports = await sweepRegionalFI();
+      logger.info({ reports: reports.length }, "regional-fi-desk.sweep");
+    }),
+};
+
 // ── Portfolio manager — rebuild Piron's book from the fresh research ───
 const portfolioManager: Mission = {
   name: "portfolio-manager",
@@ -193,5 +205,6 @@ export const missions = new MissionRegistry().register(
   opportunityDiscovery,
   fixedIncomeDesk,
   equityDesk,
+  regionalFIDesk,
   portfolioManager,
 );

@@ -60,6 +60,28 @@ export const PROFILES: Record<string, ReportProfile> = {
       "debt-management-office auction results and issuance calendar — not just news commentary.",
     defaultClasses: ["macro", "markets", "news", "reference", "ratings", "web", "filings"],
   },
+  regional_fi: {
+    kind: "fixed_income",
+    label: "regional fixed-income alpha note (cross-country relative value)",
+    sections: [
+      "Executive Summary",
+      "Top Trades — The Alpha",
+      "Regional Macro & Rates Backdrop",
+      "Cross-Country Rate & Curve Comparison",
+      "Best Opportunities by Instrument",
+      "Curve & Duration Positioning",
+      "Relative Value Ranking",
+      "Risks & What Would Change the View",
+    ],
+    objectiveHints:
+      "Regional fixed-income ALPHA hunt across all major countries in the region for a short-duration EM fund + trading desk. " +
+      "The job is to answer 'what do I buy in this region?' For EACH country cover policy rate, inflation, FX, and T-bill/bond " +
+      "yields (use the official sovereign-rate series and news auction prints), then RANK cross-country and name the SPECIFIC " +
+      "instruments/tenors/countries to BUY or AVOID — the alpha. You MUST build a cross-country comparison TABLE (country · policy " +
+      "rate · key bill/bond yields · FX trend · rating · view) and a ranked list of the best trades with entry level, tenor, carry, " +
+      "and why it beats the alternatives. Ground every rate in the findings and date-stamp levels that may be stale.",
+    defaultClasses: ["macro", "markets", "news", "ratings", "reference", "web"],
+  },
   sector: {
     kind: "sector",
     label: "sector / industry deep-dive",

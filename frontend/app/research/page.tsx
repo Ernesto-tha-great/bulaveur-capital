@@ -15,10 +15,12 @@ export default function Research() {
   // Independent run state per desk — running one never blocks the other.
   const fi = useMutation();
   const eq = useMutation();
+  const rg = useMutation();
   const sw = useMutation();
 
   const [fiIdx, setFiIdx] = useState(0);
   const [equity, setEquity] = useState("Apple Inc.");
+  const [regionIdx, setRegionIdx] = useState(0);
 
   const running = sweep.data?.running;
   const isSweeping = !!(running?.equity || running?.fixed_income);
@@ -45,7 +47,13 @@ export default function Research() {
     const r = await eq.run("eq", () => api.runDeskDeepDive("equity", equity, pick?.region));
     if (r) router.push(`/research/${r.id}`);
   }
-  async function fullSweep(kind: "equity" | "fixed_income" | "both") {
+  async function runRegion() {
+    const reg = universe?.regions?.[regionIdx];
+    if (!reg) return;
+    const r = await rg.run("rg", () => api.runRegionalAlpha(reg.name));
+    if (r) router.push(`/research/${r.id}`);
+  }
+  async function fullSweep(kind: "equity" | "fixed_income" | "regional_fi" | "both") {
     await sw.run("sweep", () => api.sweepDesks(kind));
     sweep.reload();
   }
@@ -90,8 +98,18 @@ export default function Research() {
           </div>
           <div className="coverage-row">
             <div>
+              <div className="stat-label">Regional alpha</div>
+              <div className="coverage-n">{universe?.regions?.length ?? 0} <span>regions</span></div>
+              <div className="muted coverage-cadence">Auto: 04:30 UTC daily{running?.regional_fi ? " · running now" : ""} · &ldquo;what to buy&rdquo; per region</div>
+            </div>
+            <button className="btn ghost small" disabled={!!sw.pending || running?.regional_fi} onClick={() => fullSweep("regional_fi")}>
+              {running?.regional_fi ? "Sweeping…" : "Sweep regions now"}
+            </button>
+          </div>
+          <div className="coverage-row">
+            <div>
               <div className="stat-label">Full universe</div>
-              <div className="muted coverage-cadence">Kick off both desks across every market at once.</div>
+              <div className="muted coverage-cadence">Kick off both country desks across every market at once.</div>
             </div>
             <button className="btn" disabled={!!sw.pending || isSweeping} onClick={() => fullSweep("both")}>
               {isSweeping ? "Sweep running…" : "Run full sweep"}
@@ -134,6 +152,24 @@ export default function Research() {
           {eq.pending && <div style={{ marginTop: 10 }}><Running label="Equity deep-dive running" /></div>}
           {eq.error && <p className="err" style={{ marginTop: 8 }}>{eq.error}</p>}
         </div>
+      </div>
+
+      <div className="card">
+        <h3>Find the alpha in a region</h3>
+        <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+          One report sweeps every country &amp; instrument in the region and ranks the best trades — &ldquo;what do I buy in Asia?&rdquo;
+        </p>
+        <label>Region</label>
+        <select value={regionIdx} onChange={(e) => setRegionIdx(Number(e.target.value))} disabled={!!rg.pending} style={{ maxWidth: 420 }}>
+          {universe?.regions?.map((r, i) => <option key={r.name} value={i}>{r.name} — {r.countries.length} countries</option>)}
+        </select>
+        <div style={{ marginTop: 12 }}>
+          <button className="btn" disabled={!!rg.pending || !universe?.regions?.length} onClick={runRegion}>
+            {rg.pending ? "Ranking the region…" : "Run regional alpha"}
+          </button>
+        </div>
+        {rg.pending && <div style={{ marginTop: 10 }}><Running label="Regional alpha running" note="Sweeping every country in the region and ranking the trades. Multi-country — this can take a few minutes." /></div>}
+        {rg.error && <p className="err" style={{ marginTop: 8 }}>{rg.error}</p>}
       </div>
 
       <section className="section">
