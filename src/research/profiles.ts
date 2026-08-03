@@ -16,9 +16,9 @@ export const PROFILES: Record<string, ReportProfile> = {
     label: "equity deep-dive (alpha note for a trading desk)",
     sections: [
       "Executive Summary",
-      "Recommendation & Thesis",
+      "Rating, Price Target & Thesis",
       "Business & Unit Economics",
-      "Financials",
+      "Financials & Forecast",
       "Valuation",
       "Catalysts & Estimate Revisions",
       "Variant Perception",
@@ -27,11 +27,13 @@ export const PROFILES: Record<string, ReportProfile> = {
     ],
     objectiveHints:
       "Equity deep-dive to generate alpha for a trading desk that will trade on it. You MUST cover, with hard numbers: " +
-      "business & unit economics; detailed financials (revenue, growth, gross/operating/net margins, EPS, key balance-sheet " +
-      "and cash-flow lines) as tables; valuation vs peers and the stock's own history (P/E, EV/EBITDA, P/B, dividend yield); " +
+      "a RATING (Buy/Hold/Sell ≙ Long/Short) with a specific PRICE TARGET and implied upside/downside % vs the current price; " +
+      "business & unit economics; detailed financials — historical AND forward estimates (revenue, growth, gross/operating/net " +
+      "margins, EPS, key balance-sheet & cash-flow lines) as tables; VALUATION that derives the target (comparable multiples — " +
+      "P/E, EV/EBITDA, P/B vs peers and the stock's own history — and/or a DCF with a stated discount rate & terminal growth); " +
       "near-term catalysts and the estimate-revision setup; a VARIANT PERCEPTION (what consensus is missing and the evidence " +
-      "we could be right); competitive & sector context; and an explicit LONG or SHORT call with thesis, expected direction/ " +
-      "rough magnitude, catalysts, time horizon, and what would invalidate it. Pull primary financials from filings/results releases.",
+      "we could be right); competitive & sector context; and what would invalidate the call. Pull primary financials from filings/results; " +
+      "seek analyst estimates and current share price.",
     defaultClasses: ["filings", "fundamentals", "news", "markets", "reference", "web"],
   },
   fixed_income: {
