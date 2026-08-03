@@ -424,6 +424,32 @@ th { color: var(--muted); background: var(--surface-subtle); font-size: 10.5px; 
 .chart-source { margin-top: 6px; color: var(--faint); font-size: 10.5px; }
 @media (max-width: 640px) { .exhibits-grid { grid-template-columns: 1fr; } }
 
+/* ── Equity alt-data signal panel ─────────────────────────────────────── */
+.signal { margin: 0 0 26px; padding: 14px 15px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.signal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.signal-badge { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: capitalize; border: 1px solid var(--border-strong); color: var(--muted); background: var(--surface-subtle); }
+.signal-badge.bullish { color: var(--success); border-color: #a8c5b7; background: var(--accent-soft); }
+.signal-badge.bearish { color: var(--danger); border-color: #dcb6af; background: var(--danger-bg); }
+.signal-badge.mixed, .signal-badge.neutral { color: var(--warn); border-color: #ddc99e; background: #fff9eb; }
+.signal-scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+.signal-track { position: relative; height: 6px; margin: 5px 0 8px; border-radius: 999px; background: linear-gradient(90deg, #c98a80, #ddc99e, #8fbba6); }
+.signal-track i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.signal-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.signal-row b { color: var(--text); }
+.rev.good { color: var(--success); } .rev.bad { color: var(--danger); } .rev.flat { color: var(--warn); }
+.signal-momentum { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: #2f3333; }
+.signal-block { margin-top: 14px; }
+.signal-block h4 { margin: 0 0 6px; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.signal-block ul { margin: 0; padding-left: 17px; font-size: 12.5px; }
+.signal-block li { margin: 3px 0; }
+.signal-stmt { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.signal-stmt:last-child { border-bottom: 0; }
+.signal-stmt .dot { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: var(--faint); }
+.signal-stmt .dot.bullish { background: var(--success); } .signal-stmt .dot.bearish { background: var(--danger); } .signal-stmt .dot.neutral { background: var(--warn); }
+.signal-who { font-size: 12px; font-weight: 650; }
+.signal-gist { margin-top: 1px; font-size: 12.5px; color: #2f3333; }
+.signal-read { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+
 /* ── Prose (reading scope for reports / long-form) ────────────────────── */
 .prose { max-width: 68ch; color: #23262a; font-size: 15px; line-height: 1.68; }
 .prose > :first-child { margin-top: 0; }

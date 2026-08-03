@@ -8,6 +8,7 @@ import { synthesize, extractSection } from "./synthesize";
 import { critique } from "./critic";
 import { factCheck } from "./factcheck";
 import { extractCharts, type ChartSpec } from "./charts";
+import { analyzeEquitySignals, type EquitySignal } from "./sentiment";
 import { makeTeaser } from "./teaser";
 
 export interface DeepResearchResult {
@@ -20,6 +21,7 @@ export interface DeepResearchResult {
   tweet: string;
   findings: Finding[];
   charts: ChartSpec[];
+  signal?: EquitySignal;
   fabricationFlags: string[];
   costUsd: number;
 }
@@ -45,7 +47,18 @@ export async function deepResearch(subject: string, profileKey?: string, budgetU
 
   const plan = await planResearch(subject, profile, ledger);
   const findings = (await mapLimit(plan.objectives, 3, (o) => runObjective(o, ledger))).flat();
-  logger.info({ objectives: plan.objectives.length, findings: findings.length }, "research.findings");
+
+  // Equity alt-data: quantified sentiment / positioning signal from statements + news.
+  let signal: EquitySignal | undefined;
+  if (profile.kind === "equity") {
+    const s = await analyzeEquitySignals(subject, ledger);
+    if (s) {
+      signal = s.signal;
+      findings.push(...s.findings);
+    }
+  }
+
+  logger.info({ objectives: plan.objectives.length, findings: findings.length, signal: !!signal }, "research.findings");
   if (findings.length === 0) throw new Error(`No findings — the source layer returned nothing usable for "${subject}".`);
 
   const findingsCorpus = findings.map((f) => `${f.claim} ${f.value ?? ""}`).join(" ");
@@ -89,6 +102,7 @@ export async function deepResearch(subject: string, profileKey?: string, budgetU
     tweet: t.tweet,
     findings,
     charts,
+    signal,
     fabricationFlags: fab.flagged,
     costUsd: ledger.totalUsd,
   };
