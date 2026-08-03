@@ -16,25 +16,27 @@ export const PROFILES: Record<string, ReportProfile> = {
     label: "equity deep-dive (alpha note for a trading desk)",
     sections: [
       "Executive Summary",
-      "Rating, Price Target & Thesis",
+      "Recommendation",
       "Business & Unit Economics",
       "Financials & Forecast",
-      "Valuation",
-      "Catalysts & Estimate Revisions",
+      "Investment Thesis & Variant Perception",
+      "Catalysts",
+      "Valuation & Scenarios",
       "Sentiment & Positioning Signals",
-      "Variant Perception",
       "Competitive & Sector Context",
-      "Risks & What Would Change Our Mind",
+      "Risks & Mitigants",
     ],
     objectiveHints:
-      "Equity deep-dive to generate alpha for a trading desk that will trade on it. You MUST cover, with hard numbers: " +
-      "a RATING (Buy/Hold/Sell ≙ Long/Short) with a specific PRICE TARGET and implied upside/downside % vs the current price; " +
-      "business & unit economics; detailed financials — historical AND forward estimates (revenue, growth, gross/operating/net " +
-      "margins, EPS, key balance-sheet & cash-flow lines) as tables; VALUATION that derives the target (comparable multiples — " +
-      "P/E, EV/EBITDA, P/B vs peers and the stock's own history — and/or a DCF with a stated discount rate & terminal growth); " +
-      "near-term catalysts and the estimate-revision setup; a VARIANT PERCEPTION (what consensus is missing and the evidence " +
-      "we could be right); competitive & sector context; and what would invalidate the call. Pull primary financials from filings/results; " +
-      "seek analyst estimates and current share price.",
+      "Equity stock pitch to generate alpha for a trading desk that will trade on it. You MUST deliver, with hard numbers: " +
+      "a directional RECOMMENDATION (LONG or SHORT — avoid neutral) with the current share price, the % it is mispriced, and the top " +
+      "2-3 reasons the price re-rates in the next 6-12 months; business & unit economics; historical AND forward financials (revenue, " +
+      "growth, margins, EPS, key balance-sheet & cash-flow lines) as tables; an INVESTMENT THESIS built on a VARIANT PERCEPTION — what " +
+      "consensus is getting wrong, tied to a per-share impact; CATALYSTS in the next 6-12 months, split into hard (earnings, deals, " +
+      "trials) vs soft, each with a rough per-share impact; VALUATION across BASE / BULL / BEAR scenarios with an implied share price " +
+      "for each (DCF with stated discount rate & terminal growth, supported by comparable multiples), demonstrating an ASYMMETRIC " +
+      "risk-reward (more upside than downside for a long; the reverse for a short); competitive & sector context; and RISKS specific to " +
+      "the name, each with a mitigant (stop level, hedge, offsetting position, or liquidation-value floor). Pull primary financials from " +
+      "filings/results; seek analyst estimates and the current share price.",
     defaultClasses: ["filings", "fundamentals", "news", "markets", "reference", "web"],
   },
   fixed_income: {

@@ -36,10 +36,12 @@ export async function synthesize(
       `STRUCTURE: Use exactly these ## sections: ${profile.sections.join(", ")}. Present quantitative data as markdown TABLES — for fixed income the ` +
       `Treasury-bill / bond curve and auction stop rates (tenor · rate · date); for equities the financials (revenue, margins, EPS, key balance-sheet/cash-flow lines).\n\n` +
       `TRADE CALL: Include an explicit, executable recommendation.\n` +
-      `• Equities: a RATING (Buy / Hold / Sell ≙ Long/Short); a derived PRICE TARGET and the implied UPSIDE/DOWNSIDE % vs the most recent price ` +
-      `in the findings (if no current price is available, give the expected return from your valuation and flag the missing price — do NOT invent one); ` +
-      `the VALUATION METHOD that produces the target (comparable multiples such as EV/EBITDA, P/E, P/B vs peers and the stock's own history, and/or a DCF ` +
-      `with a stated discount rate and terminal growth, using only grounded inputs); a time horizon; the thesis; catalysts; and what would invalidate it. ` +
+      `• Equities (stock pitch): a directional RATING (LONG or SHORT — avoid neutral) with the current share price, the % it is mispriced, ` +
+      `and the top 2-3 reasons it re-rates in 6-12 months. Value it across BASE / BULL / BEAR scenarios with an IMPLIED SHARE PRICE for each ` +
+      `(DCF with a stated discount rate and terminal growth, supported by EV/EBITDA / P/E / P/B multiples vs peers and the stock's own history) — ` +
+      `and state the ASYMMETRY explicitly (e.g. long: ~modest base-case upside, large bull upside, small bear downside). CATALYSTS split into hard ` +
+      `vs soft with a rough per-share impact and 6-12m timing. RISKS specific to the name, each with a MITIGANT (stop level, hedge, offsetting position, ` +
+      `or liquidation-value floor). If no current price is in the findings, give expected return from the valuation and flag the missing price — never invent one. ` +
       `Show forward estimates (revenue, margins, EPS) as a forecast table where the findings support them.\n` +
       `• Fixed income: which specific instruments/tenors to BUY or AVOID, duration stance, and the carry/roll rationale.\n\n` +
       `PULL-QUOTES: Where the findings contain a notable statement (an executive, official, or analyst), surface 2–4 as markdown ` +
