@@ -35,8 +35,13 @@ export async function synthesize(
       `underlying facts must trace to the findings.\n\n` +
       `STRUCTURE: Use exactly these ## sections: ${profile.sections.join(", ")}. Present quantitative data as markdown TABLES — for fixed income the ` +
       `Treasury-bill / bond curve and auction stop rates (tenor · rate · date); for equities the financials (revenue, margins, EPS, key balance-sheet/cash-flow lines).\n\n` +
-      `TRADE CALL: Include an explicit, executable recommendation. Equities: a LONG or SHORT with thesis, expected direction and rough magnitude, catalysts, ` +
-      `time horizon, and what would invalidate it. Fixed income: which specific instruments/tenors to BUY or AVOID, duration stance, and the carry/roll rationale.\n\n` +
+      `TRADE CALL: Include an explicit, executable recommendation.\n` +
+      `• Equities: a RATING (Buy / Hold / Sell ≙ Long/Short); a derived PRICE TARGET and the implied UPSIDE/DOWNSIDE % vs the most recent price ` +
+      `in the findings (if no current price is available, give the expected return from your valuation and flag the missing price — do NOT invent one); ` +
+      `the VALUATION METHOD that produces the target (comparable multiples such as EV/EBITDA, P/E, P/B vs peers and the stock's own history, and/or a DCF ` +
+      `with a stated discount rate and terminal growth, using only grounded inputs); a time horizon; the thesis; catalysts; and what would invalidate it. ` +
+      `Show forward estimates (revenue, margins, EPS) as a forecast table where the findings support them.\n` +
+      `• Fixed income: which specific instruments/tenors to BUY or AVOID, duration stance, and the carry/roll rationale.\n\n` +
       `VOICE: Decisive, specific, quantitative, no hype, no filler. Start the document with "# ${title}". Aim for 2500–5000 words. ` +
       `Do NOT include a sources/references/bibliography section and do NOT use bracketed [n] citation markers — write clean prose.`,
     prompt:
