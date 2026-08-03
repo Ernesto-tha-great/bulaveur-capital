@@ -13,8 +13,12 @@ export async function storeResearchReport(r: DeepResearchResult, region?: string
       executiveSummary: r.executiveSummary,
       bodyMarkdown: r.bodyMarkdown,
       sections:
-        r.charts.length > 0 || r.signal
-          ? ({ ...(r.charts.length > 0 ? { charts: r.charts } : {}), ...(r.signal ? { signal: r.signal } : {}) } as never)
+        r.charts.length > 0 || r.signal || r.images.length > 0
+          ? ({
+              ...(r.charts.length > 0 ? { charts: r.charts } : {}),
+              ...(r.images.length > 0 ? { images: r.images } : {}),
+              ...(r.signal ? { signal: r.signal } : {}),
+            } as never)
           : undefined,
       teaser: r.teaser,
       tweet: r.tweet,
