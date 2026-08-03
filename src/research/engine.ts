@@ -7,6 +7,7 @@ import { runObjective, type Finding } from "./worker";
 import { synthesize, extractSection } from "./synthesize";
 import { critique } from "./critic";
 import { factCheck } from "./factcheck";
+import { extractCharts, type ChartSpec } from "./charts";
 import { makeTeaser } from "./teaser";
 
 export interface DeepResearchResult {
@@ -18,6 +19,7 @@ export interface DeepResearchResult {
   teaser: string;
   tweet: string;
   findings: Finding[];
+  charts: ChartSpec[];
   fabricationFlags: string[];
   costUsd: number;
 }
@@ -71,9 +73,12 @@ export async function deepResearch(subject: string, profileKey?: string, budgetU
   const fab = checkFabrication(bodyForCheck, findingsCorpus);
 
   const executiveSummary = extractSection(body, "Executive Summary") ?? body.slice(0, 800);
-  const t = await makeTeaser(plan.reportTitle, executiveSummary, ledger);
+  const [t, charts] = await Promise.all([
+    makeTeaser(plan.reportTitle, executiveSummary, ledger),
+    extractCharts(findings, ledger),
+  ]);
 
-  logger.info({ costUsd: ledger.totalUsd.toFixed(4), flags: fab.flagged.length }, "research.done");
+  logger.info({ costUsd: ledger.totalUsd.toFixed(4), flags: fab.flagged.length, charts: charts.length }, "research.done");
   return {
     profile,
     subject,
@@ -83,6 +88,7 @@ export async function deepResearch(subject: string, profileKey?: string, budgetU
     teaser: t.abstract,
     tweet: t.tweet,
     findings,
+    charts,
     fabricationFlags: fab.flagged,
     costUsd: ledger.totalUsd,
   };
