@@ -219,6 +219,18 @@ export interface AllocationPlan {
 export interface SweepStatus {
   running: { equity: boolean; fixed_income: boolean; regional_fi?: boolean };
 }
+export interface ScoutSignal {
+  id: string;
+  subject: string;
+  region?: string | null;
+  profile: string;
+  headline: string;
+  rationale: string;
+  score: number;
+  status: "watch" | "selected" | "reported" | "skipped";
+  reportId?: string | null;
+  createdAt: string;
+}
 export interface EquityName {
   name: string;
   ticker?: string;
@@ -277,6 +289,9 @@ export const api = {
       { method: "POST", body: JSON.stringify({ kind }) },
     ),
   sweepStatus: () => req<SweepStatus>("/api/desks/sweep"),
+  scoutSignals: () => req<ScoutSignal[]>("/api/scout/signals"),
+  runScout: (quota = 3) => req<{ started: boolean }>("/api/scout/run", { method: "POST", body: JSON.stringify({ quota }) }),
+  scoutStatus: () => req<{ running: boolean }>("/api/scout/run"),
 
   // ── Portfolio manager (allocation plans) ────────────────────────────
   plans: () => req<AllocationPlan[]>("/api/advisory/plans"),
