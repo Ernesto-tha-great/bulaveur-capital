@@ -149,6 +149,11 @@ export interface ChartSpec {
   source?: string | null;
   series: { label: string; value: number }[];
 }
+export interface ReportImage {
+  url: string;
+  caption: string;
+  credit: string;
+}
 export interface EquitySignal {
   sentimentScore: number;
   sentimentLabel: "bullish" | "neutral" | "bearish" | "mixed";
@@ -167,7 +172,7 @@ export interface ResearchReport {
   title: string;
   executiveSummary?: string | null;
   bodyMarkdown: string;
-  sections?: { charts?: ChartSpec[]; signal?: EquitySignal } | null;
+  sections?: { charts?: ChartSpec[]; signal?: EquitySignal; images?: ReportImage[] } | null;
   teaser?: string | null;
   tweet?: string | null;
   status: string;
