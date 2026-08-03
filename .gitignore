@@ -22,3 +22,14 @@ prisma/*.db
 .langfuse/
 pgdata/
 redisdata/
+
+# Private strategy / internal docs — keep out of the public repo.
+docs/BULAVEUR-V2.md
+docs/DATA-SOURCES.md
+docs/PIRON.md
+docs/MODEL-ROUTING.md
+docs/CURRICULUM.md
+docs/ROADMAP.md
+docs/RAILWAY.md
+docs/OPS.md
+docs/DOMAIN.md
