@@ -10,6 +10,10 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
+# Chromium for the frontier render job (worldgovernmentbonds curves). Installed
+# with its system libs; the render path fails soft, so this is not required to boot.
+RUN pnpm exec playwright install --with-deps chromium || echo "chromium install skipped"
+
 # App source + generated Prisma client.
 COPY . .
 RUN pnpm exec prisma generate
