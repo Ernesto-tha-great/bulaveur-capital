@@ -15,6 +15,7 @@ import { discoverAndStore } from "../fundraising/discovery";
 import { sweepEquityDesk, sweepFixedIncomeDesk, sweepRegionalFI } from "../desks/desk";
 import { adviseAllocation } from "../advisory/pm";
 import { runScout } from "../scout/scout";
+import { refreshAllBondCurves } from "../frontier/bond-curves";
 import { recordMissionRun } from "../lib/run";
 import { DISCLAIMER } from "../lib/export";
 
@@ -166,6 +167,18 @@ const equityDesk: Mission = {
 };
 
 // ── Dynamic scout — self-directed coverage ────────────────────────────
+// ── Frontier data — refresh rendered bond curves for the source layer ──
+const bondCurves: Mission = {
+  name: "bond-curves",
+  cron: "0 3 * * *", // daily 03:00 UTC, before the FI sweep at 05:00
+  description: "Headless-render current government-bond yield curves (worldgovernmentbonds) into the cache.",
+  run: () =>
+    recordMissionRun("bond-curves", async () => {
+      const n = await refreshAllBondCurves();
+      logger.info({ refreshed: n }, "bond-curves.mission");
+    }),
+};
+
 const scoutDesk: Mission = {
   name: "scout-desk",
   cron: "0 6,18 * * *", // twice daily — scan sources, pick what's moving, commission reports
@@ -216,6 +229,7 @@ export const missions = new MissionRegistry().register(
   opportunityScan,
   weeklyCreditNote,
   opportunityDiscovery,
+  bondCurves,
   scoutDesk,
   fixedIncomeDesk,
   equityDesk,
