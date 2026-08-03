@@ -90,3 +90,31 @@ export const EQUITY_WATCHLIST: EquityName[] = [
 
 /** Coverage blocs, for surfacing the universe in the console. */
 export const FI_BLOCS = ["Africa", "LatAm", "EM Europe", "Asia", "MENA", "DM"] as const;
+
+/**
+ * Regional alpha reports — one report per region that sweeps every country and
+ * instrument in it and ranks the best trades ("what do I buy in Asia?"). These are
+ * the FI desk's headline deliverable, built on the per-country sovereign-rate data.
+ */
+export interface FiRegionReport {
+  name: string;
+  countries: string[];
+  subject: string;
+}
+
+const region = (name: string, countries: string[]): FiRegionReport => ({
+  name,
+  countries,
+  subject:
+    `${name} fixed-income relative value: rank the sovereign & money-market instruments — Treasury bills, government bonds, ` +
+    `sukuk and short corporate/commercial paper — across ${countries.join(", ")}, and identify the best trades (which country, ` +
+    `which instrument, which tenor) for a short-duration EM fixed-income book. Find the alpha.`,
+});
+
+export const FI_REGION_REPORTS: FiRegionReport[] = [
+  region("Africa", ["Nigeria", "Egypt", "Kenya", "Ghana", "South Africa", "Côte d'Ivoire", "Morocco"]),
+  region("Latin America", ["Brazil", "Mexico", "Colombia", "Peru", "Chile", "Dominican Republic"]),
+  region("Emerging Asia", ["India", "Indonesia", "Vietnam", "Philippines"]),
+  region("EM Europe", ["Türkiye", "Poland", "Romania", "Hungary"]),
+  region("MENA / GCC", ["Saudi Arabia", "United Arab Emirates", "Egypt", "Morocco"]),
+];

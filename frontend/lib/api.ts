@@ -200,7 +200,7 @@ export interface AllocationPlan {
   costUsd: number;
 }
 export interface SweepStatus {
-  running: { equity: boolean; fixed_income: boolean };
+  running: { equity: boolean; fixed_income: boolean; regional_fi?: boolean };
 }
 export interface EquityName {
   name: string;
@@ -213,9 +213,15 @@ export interface FiRegion {
   region: string;
   bloc?: string;
 }
+export interface FiRegionReport {
+  name: string;
+  countries: string[];
+  subject: string;
+}
 export interface DeskUniverse {
   equity: EquityName[];
   fixedIncome: FiRegion[];
+  regions?: FiRegionReport[];
 }
 
 export const api = {
@@ -246,7 +252,9 @@ export const api = {
   desks: () => req<DeskUniverse>("/api/desks"),
   runDeskDeepDive: (kind: "equity" | "fixed_income", subject: string, region?: string) =>
     req<ResearchReport>("/api/desks/run", { method: "POST", body: JSON.stringify({ kind, subject, region }) }),
-  sweepDesks: (kind: "equity" | "fixed_income" | "both") =>
+  runRegionalAlpha: (region: string) =>
+    req<ResearchReport>("/api/desks/run", { method: "POST", body: JSON.stringify({ kind: "regional_fi", region }) }),
+  sweepDesks: (kind: "equity" | "fixed_income" | "regional_fi" | "both") =>
     req<{ started: string[]; running: SweepStatus["running"]; universe: { equity: number; fixedIncome: number } }>(
       "/api/desks/sweep",
       { method: "POST", body: JSON.stringify({ kind }) },

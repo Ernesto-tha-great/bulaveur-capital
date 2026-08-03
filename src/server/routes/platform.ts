@@ -10,8 +10,8 @@ import { draftTweet } from "../../agents/tweet";
 import { noteToMarkdown, noteToDocx, slugify } from "../../lib/export";
 import { deepResearch } from "../../research/engine";
 import { storeResearchReport } from "../../research/store";
-import { runEquityDeepDive, runSovereignDeepDive, sweepEquityDesk, sweepFixedIncomeDesk } from "../../desks/desk";
-import { EQUITY_WATCHLIST, FI_REGIONS } from "../../desks/registry";
+import { runEquityDeepDive, runSovereignDeepDive, runRegionalFIAlpha, sweepEquityDesk, sweepFixedIncomeDesk, sweepRegionalFI } from "../../desks/desk";
+import { EQUITY_WATCHLIST, FI_REGIONS, FI_REGION_REPORTS } from "../../desks/registry";
 import { adviseAllocation } from "../../advisory/pm";
 import { missions } from "../../missions/index";
 import { makeQueue } from "../../core/queue/queue";
@@ -253,10 +253,12 @@ platform.post("/advisory/plan", async (c) => {
 });
 
 // ── Research desks (engine-backed deep-dives) ─────────────────────────
-platform.get("/desks", (c) => c.json({ equity: EQUITY_WATCHLIST, fixedIncome: FI_REGIONS }));
+platform.get("/desks", (c) =>
+  c.json({ equity: EQUITY_WATCHLIST, fixedIncome: FI_REGIONS, regions: FI_REGION_REPORTS }),
+);
 
 /** In-process guard so a sweep can't be double-started while one is running. */
-const sweeping = { equity: false, fixed_income: false };
+const sweeping = { equity: false, fixed_income: false, regional_fi: false };
 
 /**
  * Manually kick off a full desk sweep across the whole coverage universe. Runs in
@@ -266,10 +268,11 @@ const sweeping = { equity: false, fixed_income: false };
  */
 platform.post("/desks/sweep", async (c) => {
   const b = await c.req.json().catch(() => ({}));
-  const kind = b.kind === "equity" || b.kind === "fixed_income" || b.kind === "both" ? b.kind : "both";
+  const allowed = ["equity", "fixed_income", "regional_fi", "both"];
+  const kind = allowed.includes(b.kind) ? b.kind : "both";
   const started: string[] = [];
 
-  const kick = (which: "equity" | "fixed_income", fn: () => Promise<unknown>) => {
+  const kick = (which: "equity" | "fixed_income" | "regional_fi", fn: () => Promise<unknown>) => {
     if (sweeping[which]) return;
     sweeping[which] = true;
     started.push(which);
@@ -280,8 +283,12 @@ platform.post("/desks/sweep", async (c) => {
 
   if (kind === "equity" || kind === "both") kick("equity", sweepEquityDesk);
   if (kind === "fixed_income" || kind === "both") kick("fixed_income", sweepFixedIncomeDesk);
+  if (kind === "regional_fi") kick("regional_fi", sweepRegionalFI);
 
-  return c.json({ started, running: { ...sweeping }, universe: { equity: EQUITY_WATCHLIST.length, fixedIncome: FI_REGIONS.length } }, 202);
+  return c.json(
+    { started, running: { ...sweeping }, universe: { equity: EQUITY_WATCHLIST.length, fixedIncome: FI_REGIONS.length, regions: FI_REGION_REPORTS.length } },
+    202,
+  );
 });
 
 platform.get("/desks/sweep", (c) => c.json({ running: { ...sweeping } }));
@@ -289,11 +296,16 @@ platform.get("/desks/sweep", (c) => c.json({ running: { ...sweeping } }));
 platform.post("/desks/run", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const kind = b.kind;
-  const subject = String(b.subject ?? "").trim();
-  if (!subject || (kind !== "equity" && kind !== "fixed_income")) {
-    return c.json({ error: "kind (equity|fixed_income) and subject are required" }, 400);
-  }
   try {
+    if (kind === "regional_fi") {
+      const reg = FI_REGION_REPORTS.find((r) => r.name === String(b.region ?? "").trim());
+      if (!reg) return c.json({ error: `unknown region; see GET /api/desks (regions)` }, 400);
+      return c.json(await runRegionalFIAlpha(reg), 201);
+    }
+    const subject = String(b.subject ?? "").trim();
+    if (!subject || (kind !== "equity" && kind !== "fixed_income")) {
+      return c.json({ error: "kind (equity|fixed_income|regional_fi) and subject/region are required" }, 400);
+    }
     const report =
       kind === "equity" ? await runEquityDeepDive(subject, b.region) : await runSovereignDeepDive(subject, b.region);
     return c.json(report, 201);
