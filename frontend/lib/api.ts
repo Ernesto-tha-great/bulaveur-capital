@@ -142,6 +142,13 @@ export interface Finding {
   sourceTitle?: string | null;
   sourceClass?: string | null;
 }
+export interface ChartSpec {
+  title: string;
+  type: "bar" | "line";
+  unit?: string | null;
+  source?: string | null;
+  series: { label: string; value: number }[];
+}
 export interface ResearchReport {
   id: string;
   kind: ReportProfile;
@@ -151,6 +158,7 @@ export interface ResearchReport {
   title: string;
   executiveSummary?: string | null;
   bodyMarkdown: string;
+  sections?: { charts?: ChartSpec[] } | null;
   teaser?: string | null;
   tweet?: string | null;
   status: string;

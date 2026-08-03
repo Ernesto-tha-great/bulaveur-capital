@@ -409,6 +409,21 @@ th { color: var(--muted); background: var(--surface-subtle); font-size: 10.5px; 
 .plan-prior summary:hover { background: var(--surface-subtle); }
 .plan-prior[open] summary { background: var(--surface-subtle); }
 
+/* ── Report exhibits (SVG charts) ─────────────────────────────────────── */
+.exhibits { margin: 0 0 26px; }
+.exhibits-head { margin-bottom: 10px; color: var(--faint); font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+.exhibits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.chart { margin: 0; padding: 12px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.chart-title { margin-bottom: 6px; color: var(--text); font-size: 12px; font-weight: 640; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart-grid { stroke: var(--border); stroke-width: 1; }
+.chart-axis { fill: var(--faint); font-size: 9px; font-variant-numeric: tabular-nums; }
+.chart-bar { fill: var(--accent); }
+.chart-line { stroke: var(--accent); stroke-width: 2; }
+.chart-dot { fill: var(--accent); }
+.chart-source { margin-top: 6px; color: var(--faint); font-size: 10.5px; }
+@media (max-width: 640px) { .exhibits-grid { grid-template-columns: 1fr; } }
+
 /* ── Prose (reading scope for reports / long-form) ────────────────────── */
 .prose { max-width: 68ch; color: #23262a; font-size: 15px; line-height: 1.68; }
 .prose > :first-child { margin-top: 0; }

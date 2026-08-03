@@ -42,8 +42,12 @@ export async function synthesize(
       `with a stated discount rate and terminal growth, using only grounded inputs); a time horizon; the thesis; catalysts; and what would invalidate it. ` +
       `Show forward estimates (revenue, margins, EPS) as a forecast table where the findings support them.\n` +
       `• Fixed income: which specific instruments/tenors to BUY or AVOID, duration stance, and the carry/roll rationale.\n\n` +
-      `VOICE: Decisive, specific, quantitative, no hype, no filler. Start the document with "# ${title}". Aim for 2500–5000 words. ` +
-      `Do NOT include a sources/references/bibliography section and do NOT use bracketed [n] citation markers — write clean prose.`,
+      `PULL-QUOTES: Where the findings contain a notable statement (an executive, official, or analyst), surface 2–4 as markdown ` +
+      `block quotes ("> …") with attribution — they add texture and evidence. Only quote what is in the findings.\n\n` +
+      `VOICE: Write like a sharp buy-side analyst briefing the desk — conversational-expert, decisive, specific. Use rhetorical framing where it ` +
+      `earns its place ("The real question is…"), bold the numbers and thresholds that matter, and keep paragraphs tight. No hype, no filler, ` +
+      `no throat-clearing. Start the document with "# ${title}". Aim for 2500–5000 words. Do NOT include a sources/references/bibliography ` +
+      `section and do NOT use bracketed [n] citation markers — write clean prose.`,
     prompt:
       `Topic: ${topic}\nReport title: ${title}\n` +
       (reviseNotes ? `\nREVISE to fix these problems (remove or correct unsupported/incorrect claims, fill gaps, keep it grounded): ${reviseNotes}\n` : "") +
