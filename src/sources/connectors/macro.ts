@@ -52,6 +52,62 @@ async function fetchMacro(iso: string): Promise<Row[]> {
   return rows;
 }
 
+/**
+ * FRED (Federal Reserve Economic Data) series search — 800k+ US & international
+ * macro/markets series with their latest observation. Broad, authoritative, free
+ * (needs FRED_API_KEY).
+ */
+interface FredSeries { id: string; title: string; units_short?: string; frequency_short?: string; observation_end?: string }
+interface FredObs { observations?: { date: string; value: string }[] }
+
+async function fredLatest(id: string, key: string): Promise<string | null> {
+  try {
+    const d = await getJson<FredObs>(
+      `https://api.stlouisfed.org/fred/series/observations?series_id=${id}&api_key=${key}&file_type=json&sort_order=desc&limit=1`,
+      { timeoutMs: 12_000 },
+    );
+    const o = d.observations?.[0];
+    return o && o.value !== "." ? `${o.value} (${o.date})` : null;
+  } catch {
+    return null;
+  }
+}
+
+export const fredSearch: Source = {
+  id: "fred",
+  name: "FRED (St. Louis Fed)",
+  classes: ["macro", "markets"],
+  requiresKey: true,
+  available: () => !!process.env.FRED_API_KEY,
+  async search(query: string): Promise<SearchResult[]> {
+    const key = process.env.FRED_API_KEY;
+    if (!key) return [];
+    try {
+      const data = await getJson<{ seriess?: FredSeries[] }>(
+        `https://api.stlouisfed.org/fred/series/search?search_text=${encodeURIComponent(query)}&api_key=${key}&file_type=json&limit=4&order_by=popularity&sort_order=desc`,
+        { timeoutMs: 12_000 },
+      );
+      const series = (data.seriess ?? []).slice(0, 3);
+      const withVals = await Promise.all(
+        series.map(async (s) => ({ s, latest: await fredLatest(s.id, key) })),
+      );
+      return withVals
+        .filter((x) => x.latest)
+        .map(({ s, latest }) => ({
+          title: `${s.title} (FRED: ${s.id})`,
+          url: `https://fred.stlouisfed.org/series/${s.id}`,
+          snippet: `${s.title} — latest ${latest}${s.units_short ? ` ${s.units_short}` : ""}${s.frequency_short ? `, ${s.frequency_short}` : ""} (FRED series ${s.id}).`,
+          source: "fred",
+          sourceClass: "macro" as const,
+          publishedAt: s.observation_end,
+          score: 4,
+        }));
+    } catch {
+      return [];
+    }
+  },
+};
+
 export const worldBank: Source = {
   id: "world-bank",
   name: "World Bank Open Data",

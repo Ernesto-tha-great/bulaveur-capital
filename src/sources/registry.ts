@@ -5,7 +5,8 @@ import { wikipedia, webSearch } from "./connectors/web";
 import { edgarSearch } from "./connectors/filings";
 import { yahoo, fx, coingecko, fdic } from "./connectors/markets";
 import { sovereignRates } from "./connectors/rates";
-import { worldBank } from "./connectors/macro";
+import { worldBank, fredSearch } from "./connectors/macro";
+import { secFinancials } from "./connectors/fundamentals";
 import { wikidata, gleif } from "./connectors/entities";
 import { arxiv, openAlex } from "./connectors/academic";
 
@@ -27,6 +28,8 @@ export const SOURCES: Source[] = [
   fdic,
   sovereignRates,
   worldBank,
+  fredSearch,
+  secFinancials,
   wikidata,
   gleif,
   arxiv,
