@@ -5,7 +5,9 @@ import { wikipedia, webSearch } from "./connectors/web";
 import { edgarSearch } from "./connectors/filings";
 import { yahoo, fx, coingecko, fdic } from "./connectors/markets";
 import { sovereignRates } from "./connectors/rates";
-import { arxiv } from "./connectors/academic";
+import { worldBank } from "./connectors/macro";
+import { wikidata, gleif } from "./connectors/entities";
+import { arxiv, openAlex } from "./connectors/academic";
 
 export { fetchUrl } from "./http";
 export type { SearchResult, SourceClass, Source } from "./types";
@@ -24,7 +26,11 @@ export const SOURCES: Source[] = [
   coingecko,
   fdic,
   sovereignRates,
+  worldBank,
+  wikidata,
+  gleif,
   arxiv,
+  openAlex,
 ];
 
 const CLASS_PRIORITY: Record<SourceClass, number> = {
