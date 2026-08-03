@@ -15,7 +15,7 @@ import { EQUITY_WATCHLIST, FI_REGIONS, FI_REGION_REPORTS } from "../../desks/reg
 import { adviseAllocation } from "../../advisory/pm";
 import { runScout } from "../../scout/scout";
 import { missions } from "../../missions/index";
-import { makeQueue } from "../../core/queue/queue";
+import { runMissionNow } from "../../core/schedule/inproc";
 
 /**
  * The platform API — everything Bulaveur does *besides* fundraising, exposed so the
@@ -340,14 +340,8 @@ platform.get("/missions", (c) =>
   c.json(missions.all().map((m) => ({ name: m.name, cron: m.cron, description: m.description }))),
 );
 
-platform.post("/missions/:name/run", async (c) => {
+platform.post("/missions/:name/run", (c) => {
   const name = c.req.param("name");
-  if (!missions.get(name)) return c.json({ error: "unknown mission" }, 404);
-  try {
-    await makeQueue("missions").add(name, {});
-    return c.json({ queued: name }, 202);
-  } catch (err) {
-    logger.error({ name, err: String(err) }, "api.mission.enqueue.fail");
-    return c.json({ error: String(err) }, 502);
-  }
+  // Runs in-process (fire-and-forget) — no Redis required.
+  return runMissionNow(missions, name) ? c.json({ started: name }, 202) : c.json({ error: "unknown mission" }, 404);
 });
