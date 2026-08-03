@@ -21,6 +21,7 @@ export const PROFILES: Record<string, ReportProfile> = {
       "Financials & Forecast",
       "Valuation",
       "Catalysts & Estimate Revisions",
+      "Sentiment & Positioning Signals",
       "Variant Perception",
       "Competitive & Sector Context",
       "Risks & What Would Change Our Mind",

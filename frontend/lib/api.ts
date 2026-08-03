@@ -149,6 +149,15 @@ export interface ChartSpec {
   source?: string | null;
   series: { label: string; value: number }[];
 }
+export interface EquitySignal {
+  sentimentScore: number;
+  sentimentLabel: "bullish" | "neutral" | "bearish" | "mixed";
+  momentum: string;
+  estimateRevisionRisk: "up" | "flat" | "down";
+  statements: { speaker: string; gist: string; stance: "bullish" | "neutral" | "bearish"; readThrough: string }[];
+  catalysts: string[];
+  relationshipSignals: string[];
+}
 export interface ResearchReport {
   id: string;
   kind: ReportProfile;
@@ -158,7 +167,7 @@ export interface ResearchReport {
   title: string;
   executiveSummary?: string | null;
   bodyMarkdown: string;
-  sections?: { charts?: ChartSpec[] } | null;
+  sections?: { charts?: ChartSpec[]; signal?: EquitySignal } | null;
   teaser?: string | null;
   tweet?: string | null;
   status: string;

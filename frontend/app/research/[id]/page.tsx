@@ -6,6 +6,7 @@ import { api, type Finding } from "@/lib/api";
 import { useApi } from "@/components/hooks";
 import { Markdown, extractToc, stripLeadingH1 } from "@/components/Markdown";
 import { ChartExhibits } from "@/components/Charts";
+import { SignalPanel } from "@/components/Signal";
 
 const KIND_LABEL: Record<string, string> = {
   equity: "Equity deep-dive",
@@ -62,6 +63,7 @@ export default function ReportReader() {
 
       <div className="reader-body">
         <div className="reader-main">
+          {r.sections?.signal && <SignalPanel signal={r.sections.signal} />}
           {r.sections?.charts && r.sections.charts.length > 0 && <ChartExhibits charts={r.sections.charts} />}
           <Markdown>{body}</Markdown>
 
