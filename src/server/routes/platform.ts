@@ -13,6 +13,7 @@ import { storeResearchReport } from "../../research/store";
 import { runEquityDeepDive, runSovereignDeepDive, runRegionalFIAlpha, sweepEquityDesk, sweepFixedIncomeDesk, sweepRegionalFI } from "../../desks/desk";
 import { EQUITY_WATCHLIST, FI_REGIONS, FI_REGION_REPORTS } from "../../desks/registry";
 import { adviseAllocation } from "../../advisory/pm";
+import { runScout } from "../../scout/scout";
 import { missions } from "../../missions/index";
 import { makeQueue } from "../../core/queue/queue";
 
@@ -292,6 +293,25 @@ platform.post("/desks/sweep", async (c) => {
 });
 
 platform.get("/desks/sweep", (c) => c.json({ running: { ...sweeping } }));
+
+// ── Dynamic scout — self-directed coverage ────────────────────────────
+platform.get("/scout/signals", async (c) => {
+  const signals = await prisma.scoutSignal.findMany({ orderBy: [{ createdAt: "desc" }, { score: "desc" }], take: 60 });
+  return c.json(signals);
+});
+
+let scouting = false;
+platform.post("/scout/run", async (c) => {
+  if (scouting) return c.json({ error: "a scout run is already in progress" }, 409);
+  const b = await c.req.json().catch(() => ({}));
+  scouting = true;
+  // Background: harvest + select happen fast, but dispatched reports are multi-minute.
+  void runScout({ dispatch: b.dispatch !== false, quota: Number(b.quota) || 3 })
+    .catch((err) => logger.error({ err: String(err) }, "api.scout.run.fail"))
+    .finally(() => { scouting = false; });
+  return c.json({ started: true }, 202);
+});
+platform.get("/scout/run", (c) => c.json({ running: scouting }));
 
 platform.post("/desks/run", async (c) => {
   const b = await c.req.json().catch(() => ({}));

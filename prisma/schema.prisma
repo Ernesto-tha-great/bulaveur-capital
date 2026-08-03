@@ -381,3 +381,21 @@ model CacheEntry {
 
   @@index([expiresAt])
 }
+
+/// The dynamic scout's radar: candidate subjects it detected across the sources,
+/// scored by materiality, and whether it chose to report on them. This is how the
+/// desks decide their own coverage instead of running a fixed watchlist.
+model ScoutSignal {
+  id        String   @id @default(cuid())
+  subject   String
+  region    String?
+  profile   String // fixed_income | equity | sector | deep_research | regional_fi
+  headline  String
+  rationale String
+  score     Int      @default(0)
+  status    String   @default("watch") // watch | selected | reported | skipped
+  reportId  String?
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+}

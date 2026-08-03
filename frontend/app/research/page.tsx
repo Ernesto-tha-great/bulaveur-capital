@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, type ResearchReport } from "@/lib/api";
+import { api, type ResearchReport, type ScoutSignal } from "@/lib/api";
 import { useApi, useMutation } from "@/components/hooks";
 import { Running } from "@/components/Running";
 
@@ -13,10 +13,13 @@ export default function Research() {
   const sweep = useApi(() => api.sweepStatus());
 
   // Independent run state per desk — running one never blocks the other.
+  const scout = useApi(() => api.scoutSignals());
+  const scoutStat = useApi(() => api.scoutStatus());
   const fi = useMutation();
   const eq = useMutation();
   const rg = useMutation();
   const sw = useMutation();
+  const sc = useMutation();
 
   const [fiIdx, setFiIdx] = useState(0);
   const [equity, setEquity] = useState("Apple Inc.");
@@ -32,6 +35,19 @@ export default function Research() {
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSweeping]);
+
+  const scoutRunning = scoutStat.data?.running;
+  useEffect(() => {
+    if (!scoutRunning) return;
+    const t = setInterval(() => { scoutStat.reload(); scout.reload(); reports.reload(); }, 20000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scoutRunning]);
+
+  async function runScout() {
+    await sc.run("scout", () => api.runScout(3));
+    scoutStat.reload();
+  }
 
   const universe = desks.data;
   const coverage = (reports.data ?? []).filter((r) => r.kind === "equity" || r.kind === "fixed_income");
@@ -72,6 +88,27 @@ export default function Research() {
           you don&apos;t have to babysit it.
         </p>
       </div>
+
+      {/* Scout radar — self-directed coverage */}
+      <section className="section" aria-labelledby="radar-title">
+        <div className="section-head">
+          <div>
+            <h2 id="radar-title">Scout radar</h2>
+            <p>What Bulaveur is detecting across the sources and choosing to research on its own (auto: 06:00 &amp; 18:00 UTC).</p>
+          </div>
+          <button className="btn ghost small" disabled={!!sc.pending || scoutRunning} onClick={runScout}>
+            {scoutRunning || sc.pending ? "Scouting…" : "Run scout"}
+          </button>
+        </div>
+        {sc.error && <p className="err" style={{ marginBottom: 8 }}>{sc.error}</p>}
+        <div className="service-list">
+          {scout.loading && <p className="spinner" style={{ padding: 14 }}>Loading…</p>}
+          {!scout.loading && (scout.data?.length ?? 0) === 0 && (
+            <p className="muted" style={{ padding: 14 }}>Radar is empty — run the scout to detect what&apos;s moving.</p>
+          )}
+          {scout.data?.slice(0, 12).map((s) => <RadarRow key={s.id} s={s} />)}
+        </div>
+      </section>
 
       {/* Autonomous coverage control */}
       <section className="section">
@@ -184,6 +221,26 @@ export default function Research() {
         </div>
       </section>
     </div>
+  );
+}
+
+const STATUS_CLASS: Record<string, string> = { reported: "green", selected: "blue", watch: "", skipped: "warn" };
+function RadarRow({ s }: { s: ScoutSignal }) {
+  const inner = (
+    <>
+      <span className="service-index">{s.score}</span>
+      <span className="service-copy">
+        <strong>{s.headline}</strong>
+        <span>{s.subject}{s.region ? ` · ${s.region}` : ""} · {s.profile.replace("_", " ")}</span>
+      </span>
+      <span className="service-count"><span className={`badge ${STATUS_CLASS[s.status] ?? ""}`}>{s.status}</span></span>
+      <span className="service-arrow" aria-hidden="true">{s.reportId ? "→" : ""}</span>
+    </>
+  );
+  return s.reportId ? (
+    <Link href={`/research/${s.reportId}`} className="service-row">{inner}</Link>
+  ) : (
+    <div className="service-row">{inner}</div>
   );
 }
 

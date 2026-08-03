@@ -14,6 +14,7 @@ import { syncMarketData } from "../tools/data/fred";
 import { discoverAndStore } from "../fundraising/discovery";
 import { sweepEquityDesk, sweepFixedIncomeDesk, sweepRegionalFI } from "../desks/desk";
 import { adviseAllocation } from "../advisory/pm";
+import { runScout } from "../scout/scout";
 import { recordMissionRun } from "../lib/run";
 import { DISCLAIMER } from "../lib/export";
 
@@ -164,6 +165,18 @@ const equityDesk: Mission = {
     }),
 };
 
+// ── Dynamic scout — self-directed coverage ────────────────────────────
+const scoutDesk: Mission = {
+  name: "scout-desk",
+  cron: "0 6,18 * * *", // twice daily — scan sources, pick what's moving, commission reports
+  description: "Scan all sources for what's moving and auto-commission reports on the most material subjects.",
+  run: () =>
+    recordMissionRun("scout-desk", async () => {
+      const r = await runScout({ dispatch: true, quota: 3 });
+      logger.info(r, "scout-desk.run");
+    }),
+};
+
 // ── Regional FI alpha — cross-country "what to buy" per region ─────────
 const regionalFIDesk: Mission = {
   name: "regional-fi-desk",
@@ -203,6 +216,7 @@ export const missions = new MissionRegistry().register(
   opportunityScan,
   weeklyCreditNote,
   opportunityDiscovery,
+  scoutDesk,
   fixedIncomeDesk,
   equityDesk,
   regionalFIDesk,
